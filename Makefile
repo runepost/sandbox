@@ -26,6 +26,8 @@ build:
 	  docker buildx inspect $(BUILDER) >/dev/null 2>&1 || \
 	    docker buildx create --name $(BUILDER) --driver docker-container >/dev/null; \
 	  docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+	    --cache-from type=registry,ref=$(IMAGE):buildcache \
+	    --cache-to type=registry,ref=$(IMAGE):buildcache,mode=max \
 	    $$args $$tags --push build/superagent; \
 	else \
 	  docker buildx build $$args $$tags --load build/superagent; \
