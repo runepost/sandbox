@@ -1,0 +1,91 @@
+# syntax=docker/dockerfile:1
+
+# ---------------------------------------------------------------------------
+# Versions. Everything that changes lives here so layers cache well.
+# Pin "latest" to an exact version for reproducible builds, e.g.
+#   docker compose build --build-arg CLAUDE_VERSION=2.0.0
+# Changing one ARG only invalidates the layers that use it.
+# ---------------------------------------------------------------------------
+ARG NODE_VERSION=22
+ARG UV_VERSION=latest
+
+ARG OPENCODE_VERSION=latest
+ARG CLAUDE_VERSION=latest
+ARG COPILOT_VERSION=latest
+ARG PI_VERSION=latest
+
+# Source stages for node and uv, copied into the Debian base below.
+FROM node:${NODE_VERSION}-trixie-slim AS node
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+# ---------------------------------------------------------------------------
+# Base: Debian trixie slim
+# ---------------------------------------------------------------------------
+FROM debian:trixie-slim
+
+ARG OPENCODE_VERSION
+ARG CLAUDE_VERSION
+ARG COPILOT_VERSION
+ARG PI_VERSION
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8
+
+# System packages (rarely change -> early layer).
+#   git, curl, cron       : requested
+#   gosu                  : drop root -> agent in the entrypoint
+#   ca-certificates       : TLS for curl/npm/git
+#   openssh-client        : git over ssh
+#   ripgrep, jq, less, procps : tools the harnesses lean on
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        ca-certificates curl git cron gosu openssh-client \
+        ripgrep jq less procps \
+ && rm -rf /var/lib/apt/lists/*
+
+# Node + npx (npm is needed to install the harnesses) and uv + uvx.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+COPY --from=uv /uv /uvx /usr/local/bin/
+
+# Harnesses: one layer, one npm cache wipe.
+#   opencode -> opencode-ai
+#   claude   -> @anthropic-ai/claude-code
+#   copilot  -> @github/copilot
+#   pi       -> @mariozechner/pi-coding-agent
+RUN npm install -g --no-fund --no-audit \
+        "opencode-ai@${OPENCODE_VERSION}" \
+        "@anthropic-ai/claude-code@${CLAUDE_VERSION}" \
+        "@github/copilot@${COPILOT_VERSION}" \
+        "@mariozechner/pi-coding-agent@${PI_VERSION}" \
+ && npm cache clean --force \
+ && rm -rf /root/.npm /tmp/*
+
+# The unprivileged user. UID/GID 1000 is only a default; the entrypoint
+# remaps it to match the host (PUID/PGID) at container start.
+RUN groupadd --gid 1000 agent \
+ && useradd --uid 1000 --gid agent --create-home --shell /bin/bash agent \
+ && mkdir -p /workspace \
+ && chown agent:agent /workspace
+
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# Global installs are owned by root, so in-place self-updates cannot work.
+# Update by rebuilding with a new *_VERSION build arg instead.
+ENV DISABLE_AUTOUPDATER=1 \
+    HOME=/home/agent
+
+# Paths that hold state and should be volumes (see compose.yaml):
+#   /workspace   the project the agents work on
+#   /home/agent  logins, sessions, settings, caches of every harness
+#                (~/.claude, ~/.claude.json, ~/.config/opencode,
+#                 ~/.local/share/opencode, ~/.copilot, ~/.pi, ~/.cache/uv)
+VOLUME ["/workspace", "/home/agent"]
+WORKDIR /workspace
+
+# Starts as root so it can remap UID/GID and start cron, then execs as agent.
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["bash"]

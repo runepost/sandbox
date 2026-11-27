@@ -1,0 +1,104 @@
+# Superagent: one container with Claude Code, OpenCode, GitHub Copilot CLI and Pi.
+#
+#   docker compose build
+#   docker compose run --rm superagent            # shell
+#   docker compose run --rm superagent claude     # straight into a harness
+#
+# Host user: set PUID/PGID so files written in /workspace belong to you.
+#   Linux/macOS:  export PUID=$(id -u) PGID=$(id -g)   (or put them in .env)
+#   Note: bash does not export UID, so use PUID, not UID.
+
+name: superagent
+
+services:
+  superagent:
+    build:
+      context: ./build/superagent
+      args:
+        # Pin these for reproducible builds. "latest" resolves at build time
+        # and is cached until you change the value or build with --no-cache.
+        # `make build` exports exact versions; plain `docker compose build`
+        # falls back to the defaults after ":-".
+        NODE_VERSION: "${NODE_VERSION:-22}"
+        UV_VERSION: "${UV_VERSION:-latest}"
+        OPENCODE_VERSION: "${OPENCODE_VERSION:-latest}"
+        CLAUDE_VERSION: "${CLAUDE_VERSION:-latest}"
+        COPILOT_VERSION: "${COPILOT_VERSION:-latest}"
+        PI_VERSION: "${PI_VERSION:-latest}"
+    # Tagged {year}.{week} by `make build` (TAG), "latest" otherwise.
+    image: ghcr.io/nerdbynature/superagent:${TAG:-latest}
+
+    # Interactive TUIs need a TTY. `init` reaps zombie processes from cron
+    # and the harnesses' child processes.
+    stdin_open: true
+    tty: true
+    init: true
+
+    environment:
+      # --- Host user mapping (see entrypoint.sh) -------------------------
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+
+      # --- Cron ----------------------------------------------------------
+      # Set to "true" and mount a crontab below to run scheduled jobs.
+      ENABLE_CRON: "false"
+      # CRONTAB_FILE: /config/crontab
+
+      # --- API keys (passed through from your shell or .env) --------------
+      # Leave unset to log in interactively instead; the login is stored in
+      # the home volume. Uncomment only what you use.
+      # ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"      # claude, opencode, pi
+      # OPENAI_API_KEY: "${OPENAI_API_KEY:-}"            # opencode, pi
+      # GEMINI_API_KEY: "${GEMINI_API_KEY:-}"            # opencode, pi
+      # OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"    # opencode, pi
+      # GH_TOKEN: "${GH_TOKEN:-}"                        # copilot (token with Copilot access)
+
+      # --- Git identity inside the container -----------------------------
+      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
+      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
+      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+
+    volumes:
+      # The project the agents work on. This is the one you will edit.
+      - ./:/workspace
+
+      # All harness state: logins, sessions, settings, uv/npm caches.
+      #   ~/.claude  ~/.claude.json   claude
+      #   ~/.config/opencode  ~/.local/share/opencode   opencode
+      #   ~/.copilot                  copilot
+      #   ~/.pi                       pi
+      # A named volume survives `down`; use `down -v` to wipe logins.
+      - agent-home:/home/agent
+
+      # --- Optional mounts (uncomment as needed) -------------------------
+      # Reuse your host git config and ssh keys, read-only. The mounted
+      # files must be readable by PUID/PGID.
+      # - ~/.gitconfig:/home/agent/.gitconfig:ro
+      # - ~/.ssh:/home/agent/.ssh:ro
+
+      # Share host harness config instead of the volume's copy, e.g. your
+      # Claude settings, agents and skills:
+      # - ~/.claude/settings.json:/home/agent/.claude/settings.json:ro
+      # - ~/.config/opencode/opencode.json:/home/agent/.config/opencode/opencode.json:ro
+
+      # Crontab for ENABLE_CRON (create the file first, otherwise Docker
+      # creates a directory in its place). Format: standard user crontab,
+      # e.g.  0 9 * * 1-5  cd /workspace && claude -p "summarise open TODOs" >> ~/cron.log 2>&1
+      # - ./config/crontab:/config/crontab:ro
+
+    working_dir: /workspace
+
+    # Harden a bit; the agents rarely need more. Remove if a tool breaks.
+    security_opt:
+      - no-new-privileges:true
+    # Note: no-new-privileges does not affect the entrypoint's gosu drop,
+    # which happens before the agent process starts.
+
+    # Uncomment to restrict outbound network access, or to publish a port
+    # for an agent web UI (e.g. `opencode web --port 4096`):
+    # ports:
+    #   - "127.0.0.1:4096:4096"
+
+volumes:
+  agent-home:
