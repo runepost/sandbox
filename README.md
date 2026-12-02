@@ -104,6 +104,7 @@ Full spec: [docs/autonomous.md](docs/autonomous.md).
 1. The project uses [superflow](.claude/skills/superflow/SKILL.md): it lives in `/workspace/.claude/skills/superflow` (commit it, or mount it there), with tasks in `.ai/tasks/`.
 2. Worktrees live under `AUTO_WORKTREE_PATH` (default `.ai/worktrees`), e.g. `git worktree add .ai/worktrees/alpha -b agent-alpha`.
 3. You are logged in to the harnesses you route to (see above).
+4. Worktrees work inside the container. Git stores absolute host paths in a worktree's `.git` file, so for worktrees created on the host run `docker compose exec -u agent superagent git worktree repair` once (or create them inside the container). Until then jobs log `fatal: not a git repository`.
 
 ### Start
 
@@ -237,6 +238,7 @@ superflow keeps a symlink per workdir to its active task in `superflow/{project}
 | Autonomous: no jobs appear | No directory with a `.git` under `AUTO_WORKTREE_PATH`; run `docker compose exec superagent crontab -l`. |
 | Harness exits immediately in a job | Not logged in inside the container, or the CLI flags differ: read the run log under `~/.superagent/logs/<worktree>/`. |
 | Task never runs | Its phase is waiting for you (`for-agent: false`), it is in cooldown (`superagent-ctl status`), or the harness is at its `AUTO_*_PARALLEL` limit. |
+| `fatal: not a git repository` in `cron.log` | Worktree created on the host: run `git worktree repair` inside the container (see prerequisites). |
 | Stuck lock after a crash | Self-heals within two minutes (TTL). |
 | `docker stop` kills running jobs | `stop_grace_period` shorter than the job; raise it and `AUTO_SHUTDOWN_TIMEOUT`. |
 | Docker build fails with "not enough free space" | Free disk space in Docker (`docker system df`, `docker builder prune`). |
