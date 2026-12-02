@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# superagent-ctl status | drain
+#   status  show running locks and harness slots
+#   drain   graceful stop: no new jobs start, running ones finish (waits up to
+#           AUTO_SHUTDOWN_TIMEOUT seconds, default 7200). Exit 1 on timeout.
+set -uo pipefail
+. /usr/local/lib/superagent/lib.sh
+
+case "${1:-}" in
+  status)
+    is_draining && echo "draining: yes" || echo "draining: no"
+    rc --scan --pattern 'lock:*' | sort | sed 's/^/running  /'
+    rc --scan --pattern 'slot:*' | sort | sed 's/^/slot     /'
+    rc --scan --pattern 'cooldown:*' | sort | sed 's/^/cooldown /'
+    ;;
+  drain)
+    mkdir -p "$RUN_DIR"; touch "$RUN_DIR/draining"
+    pkill -x cron 2>/dev/null || true     # nothing new can start; needs root, as in the entrypoint
+    deadline=$((SECONDS + ${AUTO_SHUTDOWN_TIMEOUT:-7200}))
+    while [ -n "$(rc --scan --pattern 'lock:wt:*' 2>/dev/null)" ]; do
+      if [ "$SECONDS" -ge "$deadline" ]; then echo "drain: timeout, jobs still running" >&2; exit 1; fi
+      sleep 2
+    done
+    echo "drain: no jobs running"
+    ;;
+  *) echo "usage: superagent-ctl status|drain" >&2; exit 2 ;;
+esac

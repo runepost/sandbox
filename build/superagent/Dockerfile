@@ -37,10 +37,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   ca-certificates       : TLS for curl/npm/git
 #   openssh-client        : git over ssh
 #   ripgrep, jq, less, procps : tools the harnesses lean on
+#   redis-server/tools    : locks for the autonomous runner (docs/autonomous.md)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         ca-certificates curl git cron gosu openssh-client \
-        ripgrep jq less procps \
+        ripgrep jq less procps redis-server redis-tools \
  && rm -rf /var/lib/apt/lists/*
 
 # Node + npx (npm is needed to install the harnesses) and uv + uvx.
@@ -71,7 +72,11 @@ RUN groupadd --gid 1000 agent \
  && chown agent:agent /workspace
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+# Autonomous runner: lock helpers + default routing in /usr/local/lib/superagent,
+# commands (superagent-tick, -sync-cron, -ctl) in /usr/local/bin.
+COPY autonomous/lib.sh autonomous/autonomous.sh /usr/local/lib/superagent/
+COPY autonomous/superagent-tick autonomous/superagent-sync-cron autonomous/superagent-ctl autonomous/superagent-intake /usr/local/bin/
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/superagent-*
 
 # Global installs are owned by root, so in-place self-updates cannot work.
 # Update by rebuilding with a new *_VERSION build arg instead.

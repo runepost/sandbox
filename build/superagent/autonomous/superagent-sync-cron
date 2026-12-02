@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Regenerate the agent's crontab: one job per worktree under AUTO_WORKTREE_PATH, plus this
+# sync itself every minute so new/removed worktrees are picked up. Only rewrites on change.
+set -uo pipefail
+. /usr/local/lib/superagent/lib.sh
+is_draining && exit 0
+
+tab="$(mktemp)"; trap 'rm -f "$tab"' EXIT
+{
+  echo "SHELL=/bin/bash"
+  echo "* * * * * /usr/local/bin/superagent-sync-cron >> $LOG_DIR/cron.log 2>&1"
+  if [ -n "${AUTO_ASSIGNEE:-}" ] && [ -n "${AUTO_MACHINE_NAME:-}" ]; then
+    echo "*/${AUTO_INTAKE_INTERVAL_MINUTES:-10} * * * * /usr/local/bin/superagent-intake >> $LOG_DIR/cron.log 2>&1"
+  fi
+  for d in "$WT_ROOT"/*/; do
+    [ -e "${d}.git" ] || continue
+    name="$(basename "$d")"
+    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || { log "ignoring worktree with odd name: $name"; continue; }
+    echo "*/${AUTO_INTERVAL_MINUTES:-5} * * * * /usr/local/bin/superagent-tick $name >> $LOG_DIR/cron.log 2>&1"
+  done
+} > "$tab"
+
+mkdir -p "$LOG_DIR"
+if ! crontab -l 2>/dev/null | cmp -s - "$tab"; then
+  crontab "$tab" && log "crontab updated: $(grep -c superagent-tick "$tab") worktree job(s), intake $(grep -c superagent-intake "$tab")"
+fi

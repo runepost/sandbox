@@ -34,6 +34,12 @@ services:
     tty: true
     init: true
 
+    # Graceful shutdown: on `docker compose stop` running jobs finish, no new
+    # ones start. Must cover AUTO_SHUTDOWN_TIMEOUT (default 2h). Run detached
+    # without a shell with:  command: ["daemon"]
+    stop_grace_period: 2h
+    # command: ["daemon"]
+
     environment:
       # --- Host user mapping (see entrypoint.sh) -------------------------
       PUID: "${PUID:-1000}"
@@ -43,6 +49,27 @@ services:
       # Set to "true" and mount a crontab below to run scheduled jobs.
       ENABLE_CRON: "false"
       # CRONTAB_FILE: /config/crontab
+
+      # --- Autonomous processing (docs/autonomous.md) ---------------------
+      # "true": cron runs one job per worktree under AUTO_WORKTREE_PATH that
+      # picks the task closest to done and runs `/superflow {id} {step}`.
+      # This owns the agent's crontab (CRONTAB_FILE is ignored).
+      AUTO_ENABLED: "${AUTO_ENABLED:-false}"
+      AUTO_WORKTREE_PATH: "${AUTO_WORKTREE_PATH:-.ai/worktrees}"   # relative to /workspace
+      AUTO_INTERVAL_MINUTES: "${AUTO_INTERVAL_MINUTES:-5}"
+      AUTO_CLAUDE_PARALLEL: "${AUTO_CLAUDE_PARALLEL:-1}"           # 0 disables a harness
+      AUTO_OPENCODE_PARALLEL: "${AUTO_OPENCODE_PARALLEL:-1}"
+      AUTO_COPILOT_PARALLEL: "${AUTO_COPILOT_PARALLEL:-1}"
+      AUTO_PI_PARALLEL: "${AUTO_PI_PARALLEL:-1}"
+      # Intake: one extra job fetches tickets assigned to AUTO_ASSIGNEE and
+      # tagged AUTO_MACHINE_NAME (ClickUp tag / GitHub label) and creates tasks.
+      # Every task update also sets/removes the tag AUTO_TURN_TAG.
+      AUTO_ASSIGNEE: "${AUTO_ASSIGNEE:-}"
+      AUTO_MACHINE_NAME: "${AUTO_MACHINE_NAME:-}"
+      AUTO_TURN_TAG: "${AUTO_TURN_TAG:-turn-user}"
+      AUTO_INTAKE_INTERVAL_MINUTES: "${AUTO_INTAKE_INTERVAL_MINUTES:-10}"
+      AUTO_INTAKE_MODEL: "${AUTO_INTAKE_MODEL:-haiku}"
+      AUTO_SHUTDOWN_TIMEOUT: "${AUTO_SHUTDOWN_TIMEOUT:-7200}"      # keep <= stop_grace_period
 
       # --- API keys (passed through from your shell or .env) --------------
       # Leave unset to log in interactively instead; the login is stored in
@@ -86,6 +113,10 @@ services:
       # creates a directory in its place). Format: standard user crontab,
       # e.g.  0 9 * * 1-5  cd /workspace && claude -p "summarise open TODOs" >> ~/cron.log 2>&1
       # - ./config/crontab:/config/crontab:ro
+
+      # Step -> harness/model routing for autonomous mode (see
+      # build/superagent/autonomous/autonomous.sh for the default to copy).
+      # - ./config/autonomous.sh:/config/autonomous.sh:ro
 
     working_dir: /workspace
 
