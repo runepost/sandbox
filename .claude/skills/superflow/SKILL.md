@@ -1,11 +1,11 @@
 ---
 name: superflow
-description: Structured, source-agnostic and project-agnostic coding workflow per task (TASK → SPEC → PLAN → CODE → TEST → REVIEW → PR → done). Every phase is a markdown file in a per-task folder .ai/tasks/{task-id}/ (01-TASK.md holds the frontmatter that tracks status/approval), the active task of each workdir is symlinked at superflow/{workdir} in the repo root, and all code work happens on the task branch {feat|fix}/{short-title}. Tasks can come from a source system (via an superflow-{source} adapter skill, e.g. superflow-clickup or superflow-github) or be local. Project specifics (commands, environment, docs locations) come from the project's CLAUDE.md/AGENTS.md, local overrides (CLAUDE.local.md) and CODING-STANDARD.md (used for review). Use this skill whenever the user wants to start, switch to, continue, resume, or redo work on a task, ticket, feature, or bug; mentions a ticket reference; says "spec", "plan", "implement", "test", "review", or "PR" a task; asks to "pick up" or take the next open task, or asks to process comments/questions in a task file. Use it even if the user only describes a feature or bug without naming the workflow, as long as the work is meant to end up as code in the repository.
+description: Structured, source-agnostic and project-agnostic coding workflow per task (TASK → SPEC → PLAN → CODE → TEST → REVIEW → PR → done). State lives in a vault folder mounted at superflow/ in the repo (the project's folder in the user's Obsidian vault, git-ignored): a task file superflow/task-{id}.md (frontmatter tracks status/approval, links to all phase files, usable in Obsidian Bases) plus a folder superflow/tasks/task-{id}/ with one markdown file per phase; finished tasks move to superflow/archive/. All code work happens on the task branch {feat|fix}/{short-title}. Tasks can come from a source system (via an superflow-{source} adapter skill, e.g. superflow-clickup or superflow-github) or be local. Project specifics (commands, environment, docs locations) come from the project's CLAUDE.md/AGENTS.md, local overrides (CLAUDE.local.md) and CODING-STANDARD.md (used for review). Use this skill whenever the user wants to start, switch to, continue, resume, or redo work on a task, ticket, feature, or bug; mentions a ticket reference; says "spec", "plan", "implement", "test", "review", or "PR" a task; asks to "pick up" or take the next open task, or asks to process comments/questions in a task file. Use it even if the user only describes a feature or bug without naming the workflow, as long as the work is meant to end up as code in the repository.
 ---
 
 # superflow
 
-Takes a task through seven phases. Each task has its own folder `.ai/tasks/{task-id}/`; each phase writes one markdown file there, and attachments (screenshots, exports, logs) go in `.ai/tasks/{task-id}/attachments/`. The files are the shared state between you and the user: the user reads them, edits them, and leaves `comment` blocks in them.
+Takes a task through seven phases. Each task has a task file `superflow/task-{id}.md` (status, links) and its own folder `superflow/tasks/task-{id}/`; each phase writes one markdown file in that folder, and attachments (screenshots, exports, logs) go in `superflow/tasks/task-{id}/attachments/`. `superflow/` is the vault folder, see *Locations*. The files are the shared state between you and the user: the user reads them, edits them, and leaves `comment` blocks in them.
 
 This skill knows nothing about any specific language, framework, environment or ticket system. Those come from two places:
 - **Project configuration**: the project's `CLAUDE.md`/`AGENTS.md` (see *Project configuration*).
@@ -13,7 +13,7 @@ This skill knows nothing about any specific language, framework, environment or 
 
 | # | Status (phase) | File                | Reference to read        |
 |---|----------------|---------------------|--------------------------|
-| 1 | `task`         | `01-TASK.md`        | (this file, *01-TASK.md*) |
+| 1 | `task`         | `task-{id}.md` (one level up) | (this file, *Task file*) |
 | 2 | `spec`         | `02-SPEC.md`        | `references/02-spec.md`  |
 | 3 | `plan`         | `03-PLAN.md`        | `references/03-plan.md`  |
 | 4 | `code`         | `04-CODE.md`        | `references/04-code.md`  |
@@ -30,13 +30,13 @@ What follows `/superflow` selects the action. Every form starts with Step 1 (swi
 
 | You type | Does |
 |----------|------|
-| `/superflow` | Continue the current workdir's task (`superflow/{project}/{workdir-name}`): reports the switch response, or runs the next phase if `for-agent: true` |
+| `/superflow` | Continue the current workdir's task (the task whose `workdir:` is this workdir): reports the switch response, or runs the next phase if `for-agent: true` |
 | `/superflow {task-id \| ticket ID \| ticket URL}` | **Load/switch** to that task: Step 1 only, replies with the switch response, runs no phase |
 | `/superflow {task} spec\|plan\|code\|test\|review\|pr` | Switch, then run that phase |
 | `/superflow new {description}` | Create a local task and switch to it |
 | `/superflow next` (or "pick up an open task") | Pick up mode, see below |
-| `/superflow {task} auto on\|off` | Set `auto` in `01-TASK.md` |
-| `/superflow {task} auto-limit {phase}\|none` | Set `auto-limit` in `01-TASK.md` |
+| `/superflow {task} auto on\|off` | Set `auto` in `task-{id}.md` |
+| `/superflow {task} auto-limit {phase}\|none` | Set `auto-limit` in `task-{id}.md` |
 | `/superflow intake` | Fetch tickets assigned to `$AUTO_ASSIGNEE` and tagged `$AUTO_MACHINE_NAME` and create tasks for the new ones, see *Intake* |
 | `/superflow list` | Run the scanner and print its table, nothing else |
 | `/superflow help [topic]` | Print the help from `references/help.md` verbatim (or just the part for the topic), nothing else |
@@ -71,12 +71,15 @@ If there is no such section: detect what you can from the repo (`composer.json`,
 
 ## Locations
 
-- **Main root**: the main checkout, also when the session runs in a worktree. Resolve it with `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`. `.ai/` (task files) and `superflow/` (workspace links) live there and must be git-ignored so they never end up in commits. `scripts/workspace.sh ensure-ignore` does this: it adds `/.ai/` and `/superflow/` to `.git/info/exclude` (local only, shared by all worktrees, no tracked file is edited) when they are not ignored yet.
-- **Tasks**: `{main root}/.ai/tasks/{task-id}/`. One shared set of task folders for all workdirs.
-- **Workdir**: the directory the session runs in. It is either the main checkout (workdir name `main`) or a git worktree (name = a short lowercase `[a-z0-9-]` label for it: the folder name under `.ai/worktrees/` if the project uses that layout, otherwise the worktree's top-level folder name). Confirm with `git rev-parse --show-toplevel`. Code and git commands run in the workdir. Never switch to another worktree on your own.
-- **Workspace links**: `{main root}/superflow/{project}/` (`{project}` = folder name of the main root) has one symlink per workdir pointing at its active task: `superflow/{project}/{workdir-name} -> ../../.ai/tasks/{task-id}`. They live **outside** `.ai/` on purpose: Obsidian does not follow symlinks that point inside the same vault, so open `{main root}/superflow/{project}/` as the vault and read the active tasks there (`main`, `alpha`, …); `.ai/tasks/` holds the real folders. The extra `{project}` level exists because Obsidian names a vault after its folder: with a plain `superflow/` every project's vault would be called "superflow".
-    - Manage them with `scripts/workspace.sh` (`name` prints the workdir name, `link {task-id}` creates/re-points the link and ensures the git excludes, `unlink` removes it, `current` prints the linked task ID). Do not hand-roll `ln`.
-    - Legacy layout: `link` migrates an old `.ai/workspace` (a single symlink, or a directory of symlinks) into `superflow/{project}/` and removes the old one. Links of the previous flat layout (`superflow/{workdir-name}`) are moved into `superflow/{project}/` the same way. If `.ai/workspace` contains anything else, it is left in place with a warning: tell the user and ask.
+- **Main root**: the main checkout, also when the session runs in a worktree. Resolve it with `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`.
+- **Vault folder**: `{main root}/superflow/`, always. It is the project's folder in the user's single Obsidian vault, mounted into the repo from the host (in the container: `/workspace/superflow`). On the host the vault looks like `{vault}/{host}/projects/{project}/` with `tasks/`, `archive/` and the `task-{id}.md` files in it, plus `{project}.base` one level up. It must be git-ignored so it never ends up in commits: `scripts/workspace.sh ensure` adds `/superflow/` (and `/.ai/`, used for worktrees) to `.git/info/exclude` (local only, shared by all worktrees, no tracked file is edited) and creates `tasks/` and `archive/`. If `superflow/` does not exist or is not the mounted vault, tell the user; do not create a substitute silently.
+    - `superflow/task-{id}.md`: the **task file**. One per task, directly in the vault folder so a Base can list and filter all tasks of the project on its frontmatter.
+    - `superflow/tasks/task-{id}/`: the phase files `02-SPEC.md` … `07-PR.md` and `attachments/`.
+    - `superflow/archive/`: finished tasks (`task-{id}.md` and `task-{id}/`).
+- **Task ID**: `{id}` in these paths is the task ID (see *Task ID and sources*); folder and file names carry the prefix `task-`.
+- **Workdir**: the directory the session runs in. It is either the main checkout (workdir name `main`) or a git worktree (name = a short lowercase `[a-z0-9-]` label for it: the folder name under `.ai/worktrees/` if the project uses that layout, otherwise the worktree's top-level folder name). `scripts/workspace.sh name` prints it. Confirm with `git rev-parse --show-toplevel`. Code and git commands run in the workdir. Never switch to another worktree on your own.
+- **Claim**: the `workdir:` field of the task file names the workdir currently working on the task; it is empty when the task is released. A task claimed by another workdir is `BUSY`: never take it over. There are no symlinks.
+- `scripts/workspace.sh`: `name`, `root`, `vault`, `ensure`, `archive {id}` (moves a task to `archive/`), `migrate` (moves tasks of the old layout `.ai/tasks/{id}/01-TASK.md` into the vault and removes the old symlinks). After `migrate`, add the `project:` field and the *Files* section to each moved task file.
 
 ## Intake
 
@@ -84,7 +87,7 @@ If there is no such section: detect what you can from the repo (`composer.json`,
 
 1. For each source adapter the project uses (`superflow-clickup`, `superflow-github`; ask which if unclear), call its **Hook: list-assigned**: open tickets assigned to `AUTO_ASSIGNEE` and tagged `AUTO_MACHINE_NAME`, not yet done.
 2. Skip tickets that already have a task folder (match on `source-id`). Never refresh existing tasks here.
-3. For each new ticket run the adapter's **create** hook: this writes `01-TASK.md` (`status: task`, `for-agent: false`), runs **sync** (which tags the ticket `turn-user`, see *Turn tag*) and nothing else. Do not switch the workdir, do not create branches, do not link: intake only captures. The user approves the task (`for-agent: true`) like any other.
+3. For each new ticket run the adapter's **create** hook: this writes `task-{id}.md` (`status: task`, `for-agent: false`), runs **sync** (which tags the ticket `turn-user`, see *Turn tag*) and nothing else. Do not switch the workdir, do not create branches, do not link: intake only captures. The user approves the task (`for-agent: true`) like any other.
 4. Report one line per created task. No new tickets: say so in one line.
 
 Run it with a cheap model; it does no code work.
@@ -98,24 +101,25 @@ Every task from a source system carries a tag/label that says whose turn it is, 
 - **Task ID**: lowercase `[a-z0-9-]`, used as folder name and in headings.
     - From a source system: the normalised source ID (the adapter defines how to normalise it).
     - Local task (no source): `{yyyymmdd}-{short-title}`, e.g. `20261124-invoice-currency-suffix`.
-- **Source systems** are pluggable. `source` in `01-TASK.md` names one (e.g. `clickup`) or is `none`. For a source `X`, the skill `superflow-X` is the adapter, and it must follow the contract in `references/source-adapters.md` (hooks **create**, **sync**, **resync**, plus the frontmatter fields it owns). If the user gives a ticket reference (ID or URL) that belongs to a source, load that adapter and let it create/fill the task. If no adapter is installed for the reference, say so and offer a local task with the reference pasted into the description. The core workflow never talks to a source system directly.
+- **Source systems** are pluggable. `source` in `task-{id}.md` names one (e.g. `clickup`) or is `none`. For a source `X`, the skill `superflow-X` is the adapter, and it must follow the contract in `references/source-adapters.md` (hooks **create**, **sync**, **resync**, plus the frontmatter fields it owns). If the user gives a ticket reference (ID or URL) that belongs to a source, load that adapter and let it create/fill the task. If no adapter is installed for the reference, say so and offer a local task with the reference pasted into the description. The core workflow never talks to a source system directly.
 - **Sync** is triggered after every change of `status` or `for-agent`, and when a PR is opened. For `source: none` it is a no-op.
 - If the adapter skill or its tools are unavailable, continue locally and tell the user once that the source was not updated.
 
-## 01-TASK.md
+## Task file
 
-Holds the frontmatter that manages the task, plus the original task description (verbatim from the source, or the user's words). It is the single source of truth for where the task stands.
+`superflow/task-{id}.md` holds the frontmatter that manages the task, the original task description (verbatim from the source, or the user's words) and links to all other files of the task. It is the single source of truth for where the task stands, and its frontmatter is what Obsidian Bases filter on.
 
 ```markdown
 ---
 title: Invoice amounts show the currency
+project: cottoncast-studio   # folder name of the main root; lets one Base span all projects
 status: task            # task | spec | plan | code | test | review | pr | done
 for-agent: false        # false = waiting for the user; true = handed to the agent (= approved)
 agent-message: needs approval   # short note from the agent to the user (what is pending)
 auto: false             # true = continue to the next phase on its own while nothing needs the user (never into PR)
 auto-limit:             # last phase that may run automatically: spec | plan | code | test | review (empty = no cap)
 branch: feat/invoice-currency
-workdir: main           # name of the workdir where the branch was last active
+workdir: main           # workdir currently working on the task; empty when released
 source: none            # none | clickup | github | … (an superflow-{source} adapter)
 source-id:              # adapter-defined; empty for none
 source-url:
@@ -126,6 +130,11 @@ updated: 2026-11-24
 
 # Invoice amounts show the currency
 
+## Files
+- [02-SPEC](tasks/task-{id}/02-SPEC.md)
+- [03-PLAN](tasks/task-{id}/03-PLAN.md)
+- [Attachments](tasks/task-{id}/attachments/)
+
 ## Description
 {original description, unchanged}
 
@@ -133,16 +142,20 @@ updated: 2026-11-24
 {relevant comments from the source, with author and date, if any}
 
 ## Attachments
-- [mockup.png](attachments/mockup.png)
+- [mockup.png](tasks/task-{id}/attachments/mockup.png)
 ```
+
+- **Files**: list only the phase files that exist, in order, with plain relative markdown links (they work from any vault root). Whenever a phase file is created, add its link in the same step; when the PR is open, add the PR URL as a last line. Never leave a link to a file that does not exist.
+- Links in the task file are relative to the task file. Phase files link back with `../../task-{id}.md`.
+- When a task reaches `status: done` (PR open and approved, see *Status and approval rules*), clear `workdir:` and archive it with `scripts/workspace.sh archive {id}`. Archived tasks are not scanned.
 
 TASK phase = the task is captured: frontmatter complete, description present, branch chosen. Ask the user for the branch type/title if they cannot be derived. When it is drafted, set `for-agent: false`, `agent-message: needs approval`.
 
-`status`, `auto` and `auto-limit` live only here. `for-agent` and `agent-message` live in the file of the current status (for status `task`: this file), so the file you open is the one that tells you whose turn it is.
+`status`, `auto` and `auto-limit` live only in the task file. `for-agent` and `agent-message` live in the file of the current status (for status `task`: the task file), so the file you open is the one that tells you whose turn it is.
 
 ### Phase file frontmatter
 
-Every phase file (`01-TASK.md` … `07-PR.md`) carries these two fields (in `01-TASK.md` among the task fields, in the others as their own frontmatter block above the title):
+Every phase file (the task file and `02-SPEC.md` … `07-PR.md`) carries these two fields (in the task file among the task fields, in the others as their own frontmatter block above the title):
 
 ```markdown
 ---
@@ -159,21 +172,21 @@ agent-message: needs approval | 2 open questions | PR not opened yet | …
 
 ## Status and approval rules
 
-- `status` (in `01-TASK.md`) is the phase currently being worked on. `for-agent` and `agent-message` in the file of that status say whose turn it is. Every file before `status` is approved (`for-agent: true`); every file after it is not.
+- `status` (in `task-{id}.md`) is the phase currently being worked on. `for-agent` and `agent-message` in the file of that status say whose turn it is. Every file before `status` is approved (`for-agent: true`); every file after it is not.
 - **Running a phase** sets `status` to it, writes the file with `for-agent: false`, and sets `agent-message`: the number of open `question` blocks if any (`2 open questions`), otherwise `needs approval`.
 - **Approval** = `for-agent: true` on the file of the current status. It is given only when the user explicitly says so ("approve", "looks good", or flips the field themselves) or asks for the next phase ("plan it", "implement", "test", "review", "make the PR"); asking for the next phase approves the current one first (set `for-agent: true`, clear `agent-message`), unless a `question` block with an empty `A:` remains: then do not approve, list the open questions and ask whether to proceed anyway. Silence or a thumbs-up on a side remark is not approval.
-- **Auto-advance / auto**: some transitions need no approval because the user said so in advance. A transition is automatic when **either** `auto: true` in `01-TASK.md` (this task: every transition below) **or** the transition is listed in the project's `Auto-advance` setting (default `code→test`; allowed: `task→spec`, `spec→plan`, `plan→code`, `code→test`, `test→review`). When a phase has just finished and its outgoing transition is automatic and its **conditions** hold, continue straight into the next phase in the same turn: set the finished file to `for-agent: true` with `agent-message: auto-advanced`, then run the next phase normally. **Conditions** (all must hold, otherwise stop and wait for the user as usual): the agent is at least 98% confident the finished phase is complete and correct (a well-written spec can lead straight to a thorough plan, a simple task needs only a simple spec, finished coding can go straight to testing; when below 98%, write the doubt as a `question` block instead of advancing), no open `question` or `comment` blocks, no assumptions the agent had to make that need the user (these are `question` blocks), no significant deviation recorded, no check or test failing, no check marked `not run` (unless the user accepted the gap), no open user scenarios, and for anything after REVIEW a verdict of plain **Approve** (not "with changes"/"required"). **Never automatic**, whatever the flags say: `review→pr` and anything that pushes, opens a PR or writes to a source system beyond status sync. The PR phase always needs explicit approval. A review that requires changes never loops back by itself. **`auto-limit`** caps all automation for the task, including the project's `Auto-advance` list: the named phase is the last one that may start automatically; when it has finished, stop and wait for the user, whatever the other flags say (e.g. `auto-limit: review` runs up to and including REVIEW; `auto-limit: code` stops after CODE even though `code→test` is otherwise automatic). Allowed values: `spec`, `plan`, `code`, `test`, `review`; empty = no cap (PR is still never automatic). A limit does not switch `auto` on by itself, except when it comes from a source tag (see the adapters). Stop after the first transition that is not automatic or whose conditions fail, and say in the summary which phases ran automatically and why it stopped.
+- **Auto-advance / auto**: some transitions need no approval because the user said so in advance. A transition is automatic when **either** `auto: true` in `task-{id}.md` (this task: every transition below) **or** the transition is listed in the project's `Auto-advance` setting (default `code→test`; allowed: `task→spec`, `spec→plan`, `plan→code`, `code→test`, `test→review`). When a phase has just finished and its outgoing transition is automatic and its **conditions** hold, continue straight into the next phase in the same turn: set the finished file to `for-agent: true` with `agent-message: auto-advanced`, then run the next phase normally. **Conditions** (all must hold, otherwise stop and wait for the user as usual): the agent is at least 98% confident the finished phase is complete and correct (a well-written spec can lead straight to a thorough plan, a simple task needs only a simple spec, finished coding can go straight to testing; when below 98%, write the doubt as a `question` block instead of advancing), no open `question` or `comment` blocks, no assumptions the agent had to make that need the user (these are `question` blocks), no significant deviation recorded, no check or test failing, no check marked `not run` (unless the user accepted the gap), no open user scenarios, and for anything after REVIEW a verdict of plain **Approve** (not "with changes"/"required"). **Never automatic**, whatever the flags say: `review→pr` and anything that pushes, opens a PR or writes to a source system beyond status sync. The PR phase always needs explicit approval. A review that requires changes never loops back by itself. **`auto-limit`** caps all automation for the task, including the project's `Auto-advance` list: the named phase is the last one that may start automatically; when it has finished, stop and wait for the user, whatever the other flags say (e.g. `auto-limit: review` runs up to and including REVIEW; `auto-limit: code` stops after CODE even though `code→test` is otherwise automatic). Allowed values: `spec`, `plan`, `code`, `test`, `review`; empty = no cap (PR is still never automatic). A limit does not switch `auto` on by itself, except when it comes from a source tag (see the adapters). Stop after the first transition that is not automatic or whose conditions fail, and say in the summary which phases ran automatically and why it stopped.
 - **Definition of done (per file)**: the file has no `comment` or `question` blocks left, AND it is processed as its reference describes, AND `for-agent: true` (approved).
 - **Upstream change**: if a file of an earlier phase changes after it was approved, rewind `status` to that phase, set that file to `for-agent: false` with an `agent-message`, and tell the user which later files must be reprocessed and why (e.g. "SPEC changed after PLAN was written: R3 is new, PLAN has no step for it"). When the flow reaches a later phase again, re-read the upstream files and update that file instead of starting over. Never silently rewrite downstream files.
 - After the PR phase is approved and the PR is open: `status: done` (the PR file stays `for-agent: true`). If the PR could not be opened (see `references/07-pr.md`), `status` stays `pr` with `for-agent: false`.
-- Update `updated:` in `01-TASK.md` on every change, then trigger the source's **sync** hook.
+- Update `updated:` in `task-{id}.md` on every change, then trigger the source's **sync** hook.
 
 ## Step 0: Identify the task
 
 1. If the user gave a ticket reference for a source system → let the source adapter normalise it to a task ID.
-2. If they gave a task ID or a folder name → use it (`.ai/tasks/{task-id}/` should exist).
+2. If they gave a task ID or a folder name → use it (`superflow/tasks/task-{id}/` or `superflow/task-{id}.md` should exist).
 3. If they described new work without a source → create a local task ID.
-4. If nothing was given: use the current workdir's workspace link (`scripts/workspace.sh current`); if there is none, ask which task, listing existing `.ai/tasks/*` folders with their `status` as suggestions.
+4. If nothing was given: use the task whose `workdir:` is the current workdir (`scripts/workspace.sh name`; check the `workdir:` field of `superflow/task-*.md`); if there is none, ask which task, listing the existing `superflow/task-*.md` with their `status` as suggestions.
 
 Do not guess IDs.
 
@@ -195,11 +208,11 @@ Output is one tab-separated line per task: `CLASS  task-id  status  next  reason
 | `WAITING` | `for-agent: false`, nothing new from the user | skip |
 | `DONE` | finished | skip |
 
-Pick the first `COMMENTS` task, otherwise the first `READY` one; prefer the task linked to the current workdir, then the oldest. Say in one line which task and phase you took and why (e.g. "Picked 1240npfcra7: PLAN approved → starting CODE"), then continue with Step 1 and run that single phase (Step 3, Step 4). Do not chain phases, except by auto-advance/auto.
+Pick the first `COMMENTS` task, otherwise the first `READY` one; prefer the task claimed by the current workdir, then the oldest. Say in one line which task and phase you took and why (e.g. "Picked 1240npfcra7: PLAN approved → starting CODE"), then continue with Step 1 and run that single phase (Step 3, Step 4). Do not chain phases, except by auto-advance/auto.
 
 For unattended runners: `bash {skill-dir}/scripts/open-tasks.sh --next-autonomous-task [--exclude id,id]` prints the single best task as JSON (`task_id`, `step`, `class`, `status`, `reason`, `branch`, `title`, `workdir`) or nothing (exit 1). It takes the task furthest in the workflow (review > test > code > plan > spec), COMMENTS before READY, and never returns the PR step or BUSY tasks. The runner then invokes `/superflow {task_id} {step}`.
 
-If nothing qualifies, print the `WAITING`/`BUSY` lines compactly (task, status, reason) and stop. If the script cannot run (no bash, no git), fall back to reading only the frontmatter of each `.ai/tasks/*/01-TASK.md`.
+If nothing qualifies, print the `WAITING`/`BUSY` lines compactly (task, status, reason) and stop. If the script cannot run (no bash, no git), fall back to reading only the frontmatter of each `superflow/task-*.md`.
 
 ## Step 1: Switch to the task (always first, before any phase work)
 
@@ -214,17 +227,17 @@ Run this on every invocation (start, switch, continue, redo, comment processing)
     ```
     Only do this when you need to leave the current branch (creating a new task branch, or switching away from a task). If the rebase conflicts, `git rebase --abort` and tell the user. Never rebase a task branch on your own. If there is no `origin` remote, skip the fetch and use the local default branch.
 3. **Pull, create, switch the task branch** `{feat|fix}/{short-title}`:
-    - The name is in `01-TASK.md` (`branch:`). For a new task choose it: `fix` for a bug/defect, `feat` for everything else (ask if unclear; follow the project's branch convention if its docs define another); short-title = 2-4 lowercase words joined by hyphens, from the task title (ask if you cannot derive one). Write it to `branch:`.
+    - The name is in `task-{id}.md` (`branch:`). For a new task choose it: `fix` for a bug/defect, `feat` for everything else (ask if unclear; follow the project's branch convention if its docs define another); short-title = 2-4 lowercase words joined by hyphens, from the task title (ask if you cannot derive one). Write it to `branch:`.
     - Exists locally → `git switch {branch}`, then `git pull --ff-only` if it has an upstream.
     - Exists only on origin → `git switch --track origin/{branch}`.
     - Does not exist → create it from the freshly rebased agent branch: `git switch -c {branch}`.
     - If `git switch` refuses because the branch is checked out in another worktree, stop and tell the user which workdir has it.
     - Verify with `git branch --show-current`. If it failed, stop; do not continue on another branch.
-4. **Folder and link.** Ensure `.ai/tasks/{task-id}/attachments/` exists, then run `scripts/workspace.sh link {task-id}` (ensures the git excludes and points `superflow/{project}/{workdir-name}` at the task). Set `workdir:` in `01-TASK.md`.
-5. **Legacy folder.** If the folder contains old `NN-PHASE-STATUS.md` files, migrate them: create `01-TASK.md` (status = latest phase present; `for-agent` from its old approval), rename `01-SPEC-*` → `02-SPEC.md`, `02-PLAN-*` → `03-PLAN.md`, `03-CODE-*` → `04-CODE.md`, `04-REVIEW-*` → `06-REVIEW.md`, and fold `05-DOCS-*` into `07-PR.md` (*Documentation* section). Tell the user what you migrated.
-6. **Legacy fields.** If `01-TASK.md` still has `approved`, `needs-input` or `input-reason`: move them to the file of the current status as `for-agent` (= `approved`, and only when `needs-input` is false) and `agent-message` (= `input-reason`), remove them from `01-TASK.md`, and tell the user.
+4. **Folder and claim.** Run `scripts/workspace.sh ensure` (git excludes, `tasks/`, `archive/`), ensure `superflow/tasks/task-{id}/attachments/` exists, and set `workdir:` in the task file to this workdir's name (the claim). If the task is claimed by another workdir, stop and tell the user. Make sure the task file has `project:` and a *Files* section matching the files that exist.
+5. **Legacy layout.** If the task still lives in `.ai/tasks/{id}/` (with `01-TASK.md`), run `scripts/workspace.sh migrate` and tell the user. If the folder contains old `NN-PHASE-STATUS.md` files, migrate them: create the task file (status = latest phase present; `for-agent` from its old approval), rename `01-SPEC-*` → `02-SPEC.md`, `02-PLAN-*` → `03-PLAN.md`, `03-CODE-*` → `04-CODE.md`, `04-REVIEW-*` → `06-REVIEW.md`, and fold `05-DOCS-*` into `07-PR.md` (*Documentation* section). Tell the user what you migrated.
+6. **Legacy fields.** If `task-{id}.md` still has `approved`, `needs-input` or `input-reason`: move them to the file of the current status as `for-agent` (= `approved`, and only when `needs-input` is false) and `agent-message` (= `input-reason`), remove them from `task-{id}.md`, and tell the user.
 
-**Leaving a task** (user switches to another task, or the task is `done`): switch the workdir back to `agent-{workdir-name}` (rebased as in 2), and run `scripts/workspace.sh unlink` (or `link` the next task).
+**Leaving a task** (user switches to another task, or the task is `done`): switch the workdir back to `agent-{workdir-name}` (rebased as in 2), and clear `workdir:` in its task file (the claim is released). If the task is `done`, archive it as described under *Task file*.
 
 **Switch response** (when the user only switched): reply with
 - task ID, title and `status` (plus `for-agent` and `agent-message` of the current phase file)
@@ -233,7 +246,7 @@ Run this on every invocation (start, switch, continue, redo, comment processing)
 
 ## Step 2: Process `comment` and `question` blocks (every time, before any phase work)
 
-Read every `.ai/tasks/{task-id}/[0-9][0-9]-*.md` and handle fenced blocks tagged `comment` or `question` first; they may change what the phase should do.
+Read the task file and every `superflow/tasks/task-{id}/[0-9][0-9]-*.md` and handle fenced blocks tagged `comment` or `question` first; they may change what the phase should do.
 
 **comment**: a remark or instruction from the user for you to process.
 
@@ -290,7 +303,7 @@ Read its reference and follow it. Every phase file (02-07) starts with the two-f
 - Updated: YYYY-MM-DD
 ```
 
-Before starting, normalise the previous files (see the invariant under *Phase file frontmatter*). Then set `status` and `updated` in `01-TASK.md` (see *Status and approval rules*) and trigger the source **sync**.
+When the phase file is created, add its link to the *Files* section of the task file. Before starting, normalise the previous files (see the invariant under *Phase file frontmatter*). Then set `status` and `updated` in `task-{id}.md` (see *Status and approval rules*) and trigger the source **sync**.
 
 ## Step 4: Finish the turn
 
@@ -308,5 +321,5 @@ Do not start the next phase unless auto-advance/auto applies. Report every phase
 - **Do not invent**: no made-up URLs, identifiers, routes, APIs or commands. Search the codebase or the web, or mark it as an assumption.
 - **Traceability**: SPEC requirements `R1…`, acceptance criteria `AC1…`; PLAN steps `P1…`; tests `T1…`; review findings `F1…`. Each references the IDs it covers.
 - **Keep files tidy**: documents are living text, not changelogs. Rewrite sections instead of appending patches, except in 04-CODE (decision log) and 06-REVIEW (findings).
-- **Git**: all code work happens on the task branch in the current workdir. Re-check `git branch --show-current` before editing code. Never code on the default branch or an `agent-*` branch. **Commit locally as you go**: every phase that changes files in the repository ends with its work committed on the task branch (CODE per plan step, TEST for tests, review fixes, PR-phase docs). No approval is needed for local commits on the task branch. Stage explicit paths only (never `git add -A` / `git add .`), never `.ai/`, local config files, secrets or unrelated changes; prefix messages with the task ID (`{task-id}: P2 validate currency code`). Committed work is what lets a task be picked up from another workdir (worktrees share the repo; a separate clone needs the push) and keeps switching and rebasing clean. **Push and open PRs only in the PR phase** after the user approved it (or when asked). Do not rewrite history (amend, rebase, squash) of the task branch unless asked. Do not use `git worktree add` or touch other worktrees.
+- **Git**: all code work happens on the task branch in the current workdir. Re-check `git branch --show-current` before editing code. Never code on the default branch or an `agent-*` branch. **Commit locally as you go**: every phase that changes files in the repository ends with its work committed on the task branch (CODE per plan step, TEST for tests, review fixes, PR-phase docs). No approval is needed for local commits on the task branch. Stage explicit paths only (never `git add -A` / `git add .`), never `superflow/`, `.ai/`, local config files, secrets or unrelated changes; prefix messages with the task ID (`{task-id}: P2 validate currency code`). Committed work is what lets a task be picked up from another workdir (worktrees share the repo; a separate clone needs the push) and keeps switching and rebasing clean. **Push and open PRs only in the PR phase** after the user approved it (or when asked). Do not rewrite history (amend, rebase, squash) of the task branch unless asked. Do not use `git worktree add` or touch other worktrees.
 - **Language**: write documents in the language the user writes in (default English). Code and identifiers in English.

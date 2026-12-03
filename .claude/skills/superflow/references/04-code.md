@@ -1,6 +1,6 @@
 # Phase 4: CODE
 
-Output: the actual code changes in the repository, plus `.ai/tasks/{task-id}/04-CODE.md`: the remarks and decisions made during coding.
+Output: the actual code changes in the repository, plus `superflow/tasks/task-{id}/04-CODE.md`: the remarks and decisions made during coding.
 
 Precondition: `03-PLAN.md` exists. Being asked to implement approves the PLAN (see SKILL.md). Re-read SPEC and PLAN, and process comments/questions first.
 
@@ -8,7 +8,7 @@ Goal: implement the plan faithfully and leave an honest record of what was done 
 
 ## Process
 
-1. **Check the working tree and branch** (`git status`, `git branch --show-current`): you must be on `{branch}` from `01-TASK.md` (SKILL.md Step 1). If there are unrelated uncommitted changes, tell the user before touching anything (leave them out of your commits).
+1. **Check the working tree and branch** (`git status`, `git branch --show-current`): you must be on `{branch}` from `task-{id}.md` (SKILL.md Step 1). If there are unrelated uncommitted changes, tell the user before touching anything (leave them out of your commits).
 2. **Execute steps in order** (P1, P2, …). For each step:
     - Make the smallest change that satisfies it.
     - Run the project's cheap checks on the touched files (syntax/lint/compile, a quick CLI or page check) where they exist.

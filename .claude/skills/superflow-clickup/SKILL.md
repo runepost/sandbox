@@ -1,6 +1,6 @@
 ---
 name: superflow-clickup
-description: ClickUp source adapter for the superflow workflow. Creates superflow tasks (.ai/tasks/{task-id}/01-TASK.md + attachments) from ClickUp tickets, and updates the ClickUp ticket (status, PR link) as the task moves through TASK → SPEC → PLAN → CODE → TEST → REVIEW → PR → done. Use it whenever superflow works on a task with `source: clickup`, or when the user gives a ClickUp ticket ID (like 1240npfcra7), a `CU-` ID or an app.clickup.com URL to start or sync a task.
+description: ClickUp source adapter for the superflow workflow. Creates superflow tasks (superflow/task-{id}.md + attachments) from ClickUp tickets, and updates the ClickUp ticket (status, PR link) as the task moves through TASK → SPEC → PLAN → CODE → TEST → REVIEW → PR → done. Use it whenever superflow works on a task with `source: clickup`, or when the user gives a ClickUp ticket ID (like 1240npfcra7), a `CU-` ID or an app.clickup.com URL to start or sync a task.
 ---
 
 # superflow-clickup
@@ -23,20 +23,20 @@ Valid: lowercase letters and digits, 6 to 12 characters. Otherwise say so and as
 
 ## Hook: create
 
-Called by `superflow` Step 0/1 for a new task (or to refresh `01-TASK.md` when the user asks).
+Called by `superflow` Step 0/1 for a new task (or to refresh `task-{id}.md` when the user asks).
 
 1. Fetch the ticket: name, description, status, list, assignees, comments, attachments.
 2. Derive the branch for `superflow`: `fix/` for a bug/defect (ticket type, tags or wording), `feat/` otherwise; short-title = 2-4 words from the ticket name. Ask if unclear. `superflow` then switches/creates the branch (its Step 1) before files are written.
-3. Write `.ai/tasks/{task-id}/01-TASK.md` following the template in `superflow`:
+3. Write `superflow/task-{id}.md` following the template in `superflow`:
     - `title` = ticket name; `## Description` = the ticket description verbatim; `## Comments` = relevant comments with author and date.
-    - Download attachments into `attachments/` and list them with relative links. If one cannot be fetched, say so and ask the user to drop it in that folder.
+    - Download attachments into `superflow/tasks/task-{id}/attachments/` and list them in the task file with links relative to it (`tasks/task-{id}/attachments/{file}`). If one cannot be fetched, say so and ask the user to drop it in that folder.
     - `status: task`, `for-agent: false`, `agent-message: needs approval`.
-4. If `01-TASK.md` already exists, do not overwrite it: update only *Description*/*Comments*/*Attachments* when the ticket changed, and tell the user what changed (an upstream change, see *Upstream change* in `superflow`).
+4. If `task-{id}.md` already exists, do not overwrite it: update only *Description*/*Comments*/*Attachments* when the ticket changed, and tell the user what changed (an upstream change, see *Upstream change* in `superflow`).
 5. Run **sync** once.
 
 ### Auto tags
 
-If the ticket carries the tag named in the project config (`ClickUp auto tag: …`, default `auto`; tags are matched case-insensitively), set `auto: true` in `01-TASK.md` during **create** and **resync**, as described in the adapter contract. An absent tag never switches it off. Tell the user when the flag changes.
+If the ticket carries the tag named in the project config (`ClickUp auto tag: …`, default `auto`; tags are matched case-insensitively), set `auto: true` in `task-{id}.md` during **create** and **resync**, as described in the adapter contract. An absent tag never switches it off. Tell the user when the flag changes.
 
 A tag `{prefix}{phase}` (prefix from `ClickUp auto-limit tag prefix`, default `auto-limit-`; phase one of `spec`, `plan`, `code`, `test`, `review`) sets `auto-limit: {phase}` and `auto: true`; with several, the earliest phase wins. Never clear a limit because a tag is missing.
 
@@ -48,12 +48,12 @@ Using the ClickUp MCP search/filter tools, list tasks assigned to `$AUTO_ASSIGNE
 
 Called by `superflow` after every change of `status` or `for-agent`, and when a PR is opened.
 
-1. Read `status` from the frontmatter of `01-TASK.md`.
+1. Read `status` from the frontmatter of `task-{id}.md`.
 2. Look up the ClickUp status for `status` in the project's mapping (see *Status mapping*) and set it on the ticket if it differs. Never move a ticket backwards past a status a human set later than the last sync, without asking (e.g. someone set it to "blocked" or "closed" in ClickUp): tell the user and ask.
 3. When the PR phase opens a PR: add a ticket comment with the PR title and URL (and set the mapped `pr` status).
 4. Set or remove the turn tag (`AUTO_TURN_TAG`, default `turn-user`) per the contract in `superflow` *Turn tag*, in the same sync.
 4b. Do not post comments for every phase; status changes carry the progress. Never post the content of task files or code to ClickUp unless the user asks.
-5. Record the result in `01-TASK.md` frontmatter: `synced: {date} {clickup-status}`.
+5. Record the result in `task-{id}.md` frontmatter: `synced: {date} {clickup-status}`.
 
 ### Status mapping
 
@@ -73,7 +73,7 @@ If the mapping is missing: on the first sync, fetch the statuses available in th
 
 ## Resync
 
-If the user says "sync" / "resync ClickUp", or a previous sync failed: read `01-TASK.md` and run **sync** once for the current state (no history replay).
+If the user says "sync" / "resync ClickUp", or a previous sync failed: read `task-{id}.md` and run **sync** once for the current state (no history replay).
 
 ## Rules
 

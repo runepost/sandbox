@@ -23,31 +23,28 @@ next_of() { case "$1" in
   task) echo spec;; spec) echo plan;; plan) echo code;; code) echo test;;
   test) echo review;; review) echo pr;; pr) echo "pr (open it)";; *) echo "-";; esac; }
 file_of() { case "$1" in
-  task) echo 01-TASK.md;; spec) echo 02-SPEC.md;; plan) echo 03-PLAN.md;; code) echo 04-CODE.md;;
+  task) echo "";; spec) echo 02-SPEC.md;; plan) echo 03-PLAN.md;; code) echo 04-CODE.md;;
   test) echo 05-TEST.md;; review) echo 06-REVIEW.md;; pr) echo 07-PR.md;; *) echo "";; esac; }
 # fm_get <file> <key>: value from the first frontmatter block
 fm_get() { awk '/^---[[:space:]]*$/{n++; next} n==1{print} n>=2{exit}' "$1" 2>/dev/null \
   | sed -n -E "s/^$2:[[:space:]]*([^#]*[^#[:space:]])?[[:space:]]*(#.*)?$/\1/p" | head -1; }
 
-scan() { for f in "$ROOT"/.ai/tasks/*/01-TASK.md; do
+# Layout: {root}/superflow/task-{id}.md (task file) and {root}/superflow/tasks/task-{id}/NN-*.md (phases).
+scan() { for f in "$ROOT"/superflow/task-*.md; do
   [ -f "$f" ] || continue
-  dir="$(dirname "$f")"; id="$(basename "$dir")"
+  id="$(basename "$f" .md)"; id="${id#task-}"; dir="$ROOT/superflow/tasks/task-$id"
   status="$(fm_get "$f" status)"; branch="$(fm_get "$f" branch)"; title="$(fm_get "$f" title)"
-  pf="$dir/$(file_of "$status")"
+  if [ "$status" = task ]; then pf="$f"; else pf="$dir/$(file_of "$status")"; fi
   if [ -f "$pf" ] && [ -n "$(fm_get "$pf" for-agent)" ]; then
     foragent="$(fm_get "$pf" for-agent)"; msg="$(fm_get "$pf" agent-message)"
-  else  # legacy fields in 01-TASK.md
+  else  # legacy fields in the task file
     appr="$(fm_get "$f" approved)"; needs="$(fm_get "$f" needs-input)"; msg="$(fm_get "$f" input-reason)"
     if [ "$appr" = "true" ] && [ "$needs" = "false" ]; then foragent=true; else foragent=false; fi
   fi
-  # claimed by a workdir other than this one?
-  claim=""
-  for l in "$ROOT"/superflow/*/* "$ROOT"/superflow/* "$ROOT"/.ai/workspace/*; do
-    [ -L "$l" ] || continue
-    [ "$(basename "$(readlink "$l")")" = "$id" ] && [ "$(basename "$l")" != "$ME" ] && claim="$(basename "$l")"
-  done
-  comments=$(cat "$dir"/[0-9][0-9]-*.md 2>/dev/null | grep -c '^```comment' || true)
-  answered=$(cat "$dir"/[0-9][0-9]-*.md 2>/dev/null | grep -cE '^A:[[:space:]]*[^[:space:]]' || true)
+  # claimed by a workdir other than this one? (`workdir:` is set while a workdir works on the task, empty when released)
+  claim="$(fm_get "$f" workdir)"; [ "$claim" = "$ME" ] && claim=""
+  comments=$(cat "$f" "$dir"/[0-9][0-9]-*.md 2>/dev/null | grep -c '^```comment' || true)
+  answered=$(cat "$f" "$dir"/[0-9][0-9]-*.md 2>/dev/null | grep -cE '^A:[[:space:]]*[^[:space:]]' || true)
   if [ "$status" = "done" ]; then class=DONE; why="-"
   elif [ -n "$claim" ]; then class=BUSY; why="active in workdir $claim"
   elif [ "$comments" -gt 0 ] || [ "$answered" -gt 0 ]; then class=COMMENTS; why="$comments comment(s), $answered answered question(s)"

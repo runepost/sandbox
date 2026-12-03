@@ -1,14 +1,14 @@
 # Phase 2: SPEC
 
-Output: `.ai/tasks/{task-id}/02-SPEC.md`
+Output: `superflow/tasks/task-{id}/02-SPEC.md`
 
-Precondition: `01-TASK.md` is complete (asking for the spec approves TASK, see SKILL.md).
+Precondition: `task-{id}.md` is complete (asking for the spec approves TASK, see SKILL.md).
 
 Goal: an enriched, verified and user-grilled description of *what* should change and *why*, including research, with no implementation design. Someone who has never seen the task should be able to verify the result against it.
 
 ## Process
 
-1. **Gather input.** Use `01-TASK.md` (description, source comments), the user's description, and any attachments or links they give. Check `.ai/tasks/{task-id}/attachments/` for files and read them (images, PDFs, logs); list the ones used in the SPEC under a **References** section with relative paths.
+1. **Gather input.** Use `task-{id}.md` (description, source comments), the user's description, and any attachments or links they give. Check `superflow/tasks/task-{id}/attachments/` for files and read them (images, PDFs, logs); list the ones used in the SPEC under a **References** section with relative paths.
 2. **Look at the codebase briefly** (routes, relevant modules, existing tests) so your questions are informed. Do not design the solution yet.
 3. **Grill the user, proportionally.** Verify the task's claims against the code and challenge vague or contradictory points. Ask only what you need:
     - Small bug with clear repro → 0 to 2 questions.

@@ -1,6 +1,6 @@
 # Phase 6: REVIEW
 
-Output: `.ai/tasks/{task-id}/06-REVIEW.md`
+Output: `superflow/tasks/task-{id}/06-REVIEW.md`
 
 Precondition: `05-TEST.md` is approved (asking for the review approves it) and the code changes are in the working tree or branch. Process comments/questions first.
 

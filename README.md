@@ -101,7 +101,7 @@ Full spec: [docs/autonomous.md](docs/autonomous.md).
 
 ### Prerequisites
 
-1. The project uses [superflow](.claude/skills/superflow/SKILL.md): it lives in `/workspace/.claude/skills/superflow` (commit it, or mount it there), with tasks in `.ai/tasks/`.
+1. The project uses [superflow](.claude/skills/superflow/SKILL.md): it lives in `/workspace/.claude/skills/superflow` (commit it, or mount it there), with its state in the vault folder mounted at `/workspace/superflow` (see [Obsidian vault](#obsidian-vault)).
 2. Worktrees live under `AUTO_WORKTREE_PATH` (default `.ai/worktrees`), e.g. `git worktree add .ai/worktrees/alpha -b agent-alpha`.
 3. You are logged in to the harnesses you route to (see above).
 4. Worktrees work inside the container. Git stores absolute host paths in a worktree's `.git` file, so for worktrees created on the host run `docker compose exec -u agent superagent git worktree repair` once (or create them inside the container). Until then jobs log `fatal: not a git repository`.
@@ -224,9 +224,24 @@ volumes:
 
 Not combinable with `AUTO_ENABLED=true`, which writes its own crontab.
 
-## Obsidian
+## Obsidian vault
 
-superflow keeps a symlink per workdir to its active task in `superflow/{project}/{workdir}`. Open `superflow/{project}/` as an Obsidian vault: it is named after the project folder, so vaults of different projects don't clash. The real task files live in `.ai/tasks/`. Both `.ai/` and `superflow/` are git-ignored locally.
+All projects report to one Obsidian vault. superflow keeps its state in a folder per project and nothing is tracked in git or symlinked:
+
+```
+{vault}/
+  macbook/                        host
+    projects/
+      cottoncast-studio/          project/repo  <- SUPERFLOW_DIR, mounted at /workspace/superflow
+        task-{id}.md              task file: frontmatter (status, for-agent, project, …) + links to its phase files
+        tasks/task-{id}/          02-SPEC.md … 07-PR.md, attachments/
+        archive/                  finished tasks
+      cottoncast-studio.base      a Base over the task files (filter on status, for-agent, workdir, …)
+```
+
+Set `SUPERFLOW_DIR` (shell or `.env`) to the project folder; compose mounts it at `/workspace/superflow`, so the repo always sees it at `superflow/`. superflow adds `/superflow/` to `.git/info/exclude` itself. Without it, `./superflow` is used. Create the folder first, otherwise Docker creates it as root.
+
+Migrating from the old layout (`.ai/tasks/{id}/01-TASK.md` plus `superflow/{project}/` symlinks): `bash .claude/skills/superflow/scripts/workspace.sh migrate`, then add `project:` and a *Files* section to each task file (superflow does this on the next switch). Worktrees stay under `.ai/worktrees`.
 
 ## Troubleshooting
 

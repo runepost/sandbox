@@ -1,6 +1,6 @@
 # Phase 5: TEST
 
-Output: test code in the repository (where feasible), plus `.ai/tasks/{task-id}/05-TEST.md`.
+Output: test code in the repository (where feasible), plus `superflow/tasks/task-{id}/05-TEST.md`.
 
 Precondition: `04-CODE.md` exists. Being asked to test approves CODE (see SKILL.md). Re-read SPEC (`R#`/`AC#`), PLAN (*Test plan*) and CODE, and process comments/questions first.
 

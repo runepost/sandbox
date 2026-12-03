@@ -43,15 +43,16 @@ then exits. `stop_grace_period` in compose is 2h. `superagent-ctl drain` / `stat
 job (`AUTO_INTAKE_INTERVAL_MINUTES`, default 10) running `claude -p "/superflow intake"` on
 `AUTO_INTAKE_MODEL` (haiku). Intake asks each adapter (**list-assigned**: ClickUp tag / GitHub
 label = machine name) for open tickets, and creates tasks only for tickets without a task
-folder. It never links, branches or works on them. Needs the ClickUp MCP login / `GH_TOKEN` in the container.
+file. It never claims, branches or works on them. Needs the ClickUp MCP login / `GH_TOKEN` in the container.
 
 **R9 Turn tag.** Every adapter sync sets the tag/label `AUTO_TURN_TAG` (default `turn-user`) while
 the task waits for the user (`for-agent: false`, or done) and removes it when the agent has it.
 Filter: assignee + machine tag + `turn-user`.
 
-**R10 Obsidian links.** Task links live in `superflow/{project}/{workdir}` (project = folder name of
-the main root, targets `../../.ai/tasks/{id}`); open `superflow/{project}/` as the vault so each
-project's vault has its own name. `workspace.sh` migrates the old flat links.
+**R10 Obsidian vault.** State lives in the project's folder of a single vault, mounted at
+`/workspace/superflow` (`SUPERFLOW_DIR`): `task-{id}.md`, `tasks/task-{id}/`, `archive/`. It is
+git-ignored via `.git/info/exclude`. A task is claimed by the `workdir:` field of its task file
+(`BUSY` for other workdirs); there are no symlinks. `workspace.sh migrate` moves the old layout.
 
 **Not automatic:** the PR step. Claude runs with `--dangerously-skip-permissions` in the container;
 the mounted workspace is the blast radius.

@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
-# Manage the per-workdir task link {main root}/superflow/{project}/{workdir-name} -> ../../.ai/tasks/{task-id}
-# {project} = folder name of the main root. Open superflow/{project}/ as the Obsidian vault: the vault is
-# named after the folder, so every project gets its own name. The links live outside .ai/ on purpose:
-# Obsidian does not follow symlinks that point inside the same vault.
-# Usage: workspace.sh name | ensure-ignore | link <task-id> | unlink | current
+# Locations and housekeeping for the superflow vault folder.
+#
+# The vault folder {main root}/superflow is the project's folder in the user's Obsidian vault
+# (mounted from the host; git-ignored via .git/info/exclude). Layout:
+#   superflow/task-{id}.md            task file (frontmatter + links to the phase files), used by Bases
+#   superflow/tasks/task-{id}/        phase files 02-SPEC.md … 07-PR.md, attachments/
+#   superflow/archive/                finished tasks (task-{id}.md and task-{id}/)
+#
+# Usage: workspace.sh name | root | vault | ensure | archive <id> | migrate
+#   name     workdir name (main, or the worktree label)
+#   root     main root of the repository
+#   vault    path of the vault folder
+#   ensure   create tasks/ and archive/ and git-ignore the vault (and .ai/)
+#   archive  move a task (file + folder) to archive/
+#   migrate  move tasks of the old layout (.ai/tasks/{id}/01-TASK.md, superflow/{project}/ links) into the vault
 set -euo pipefail
 ROOT="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 TOP="$(git rev-parse --show-toplevel)"
-PROJECT="$(basename "$ROOT")"
-BASE="$ROOT/superflow"
-LINKS="$BASE/$PROJECT"
+VAULT="$ROOT/superflow"
 
 workdir_name() {
   if [ "$TOP" = "$ROOT" ]; then echo main; return; fi
@@ -23,49 +31,54 @@ NAME="$(workdir_name)"
 ensure_ignore() {
   local ex; ex="$(git rev-parse --path-format=absolute --git-path info/exclude)"   # shared by all worktrees
   mkdir -p "$(dirname "$ex")"; touch "$ex"
-  for p in "/.ai/" "/superflow/"; do
+  for p in "/superflow/" "/.ai/"; do
     if ! grep -qxF "$p" "$ex" && ! git -C "$ROOT" check-ignore -q -- "${p#/}" 2>/dev/null; then
       echo "$p" >> "$ex"; echo "ignored: $p (added to $ex)"
     fi
   done
 }
 
-migrate_flat() {   # previous layout: superflow/{workdir} directly in superflow/
-  local l
-  for l in "$BASE"/*; do
-    [ -L "$l" ] || continue
-    mkdir -p "$LINKS"
-    ln -sfn "../../.ai/tasks/$(basename "$(readlink "$l")")" "$LINKS/$(basename "$l")"; rm "$l"
-    echo "migrated link $(basename "$l") -> superflow/$PROJECT/"
+ensure() { ensure_ignore; mkdir -p "$VAULT/tasks" "$VAULT/archive"; }
+
+migrate() {
+  ensure
+  local d id n=0
+  for d in "$ROOT"/.ai/tasks/*/; do
+    [ -d "$d" ] || continue
+    id="$(basename "$d")"
+    if [ -e "$VAULT/tasks/task-$id" ] || [ -e "$VAULT/task-$id.md" ]; then echo "WARN: task-$id already in the vault, left $d in place"; continue; fi
+    mv "$d" "$VAULT/tasks/task-$id"
+    if [ -f "$VAULT/tasks/task-$id/01-TASK.md" ]; then
+      mv "$VAULT/tasks/task-$id/01-TASK.md" "$VAULT/task-$id.md"
+    fi
+    echo "migrated $id (task file needs a Files section and project field, see SKILL.md)"; n=$((n+1))
   done
+  # old symlinks are obsolete
+  rm -rf "$ROOT/.ai/workspace" 2>/dev/null || true
+  [ -d "$VAULT/$(basename "$ROOT")" ] && find "$VAULT/$(basename "$ROOT")" -maxdepth 1 -type l -delete 2>/dev/null \
+    && rmdir "$VAULT/$(basename "$ROOT")" 2>/dev/null || true
+  rmdir "$ROOT/.ai/tasks" 2>/dev/null || true
+  echo "migrated $n task(s)"
 }
 
-migrate_legacy() {   # old layout: .ai/workspace (symlink, or dir of symlinks)
-  local old="$ROOT/.ai/workspace"
-  if [ -L "$old" ]; then
-    local tgt; tgt="$(basename "$(readlink "$old")")"; rm "$old"
-    mkdir -p "$LINKS"; ln -sfn "../../.ai/tasks/$tgt" "$LINKS/main"; echo "migrated legacy single link -> superflow/main ($tgt)"
-  elif [ -d "$old" ]; then
-    mkdir -p "$LINKS"
-    for l in "$old"/*; do
-      [ -L "$l" ] || continue
-      ln -sfn "../../.ai/tasks/$(basename "$(readlink "$l")")" "$LINKS/$(basename "$l")"; rm "$l"
-      echo "migrated legacy link $(basename "$l")"
-    done
-    rmdir "$old" 2>/dev/null || echo "WARN: $old still has other content; left in place, ask the user"
+archive() {
+  local id="${1:?task-id required}"
+  [ -d "$VAULT/tasks/task-$id" ] || [ -f "$VAULT/task-$id.md" ] || { echo "no such task: $id" >&2; exit 1; }
+  mkdir -p "$VAULT/archive"
+  [ -d "$VAULT/tasks/task-$id" ] && mv "$VAULT/tasks/task-$id" "$VAULT/archive/task-$id"
+  if [ -f "$VAULT/task-$id.md" ]; then
+    mv "$VAULT/task-$id.md" "$VAULT/archive/task-$id.md"
+    sed -i.bak "s#](tasks/task-$id/#](task-$id/#g" "$VAULT/archive/task-$id.md" && rm -f "$VAULT/archive/task-$id.md.bak"   # links now sit next to the folder
   fi
+  echo "archived task-$id"
 }
 
 case "${1:-}" in
   name) echo "$NAME";;
-  ensure-ignore) mkdir -p "$ROOT/.ai" "$LINKS"; ensure_ignore; migrate_flat;;
-  link)
-    id="${2:?task-id required}"
-    [ -d "$ROOT/.ai/tasks/$id" ] || { echo "no such task folder: .ai/tasks/$id" >&2; exit 1; }
-    mkdir -p "$LINKS"; ensure_ignore; migrate_legacy; migrate_flat
-    ln -sfn "../../.ai/tasks/$id" "$LINKS/$NAME"
-    echo "$LINKS/$NAME -> $(readlink "$LINKS/$NAME")";;
-  unlink) [ -L "$LINKS/$NAME" ] && rm "$LINKS/$NAME" && echo "removed superflow/$PROJECT/$NAME" || echo "no link for $NAME";;
-  current) [ -L "$LINKS/$NAME" ] && basename "$(readlink "$LINKS/$NAME")" || true;;
-  *) echo "usage: workspace.sh name|ensure-ignore|link <task-id>|unlink|current" >&2; exit 2;;
+  root) echo "$ROOT";;
+  vault) echo "$VAULT";;
+  ensure) ensure;;
+  archive) archive "${2:-}";;
+  migrate) migrate;;
+  *) echo "usage: workspace.sh name|root|vault|ensure|archive <task-id>|migrate" >&2; exit 2;;
 esac

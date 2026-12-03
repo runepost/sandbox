@@ -1,6 +1,6 @@
 # Phase 3: PLAN
 
-Output: `.ai/tasks/{task-id}/03-PLAN.md`
+Output: `superflow/tasks/task-{id}/03-PLAN.md`
 
 Precondition: `02-SPEC.md` exists. Being asked to create the plan approves the SPEC (see SKILL.md).
 

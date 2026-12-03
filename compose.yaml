@@ -90,6 +90,13 @@ services:
       # The project the agents work on. This is the one you will edit.
       - ./:/workspace
 
+      # The Obsidian vault folder of THIS project, mounted at /workspace/superflow
+      # (superflow state: task-{id}.md files, tasks/, archive/). Point it at the
+      # project's folder in your vault, e.g.
+      #   SUPERFLOW_DIR=~/Obsidian/vault/macbook/projects/cottoncast-studio
+      # The repo's .git/info/exclude ignores /superflow/ (superflow adds it).
+      - ${SUPERFLOW_DIR:-./superflow}:/workspace/superflow
+
       # All harness state: logins, sessions, settings, uv/npm caches.
       #   ~/.claude  ~/.claude.json   claude
       #   ~/.config/opencode  ~/.local/share/opencode   opencode
