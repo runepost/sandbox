@@ -52,7 +52,7 @@ jobs:
       - uses: snok/container-retention-policy@v3.0.0
         with:
           # Personal account: use "user". Organisation: its name.
-          account: ${{ github.repository_owner }}
+          account: user
           # Needs a classic PAT with read:packages + delete:packages; the
           # built-in GITHUB_TOKEN cannot delete package versions.
           token: ${{ secrets.PACKAGES_TOKEN }}

@@ -1,0 +1,70 @@
+# Ready-made compose file for running superagent against your own project.
+# Copy it next to the project (or anywhere) as compose.yaml, then:
+#
+#   cp compose.example.yaml compose.yaml
+#   printf 'PUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" > .env
+#
+# Meant to live in the root of your project (the mount below is "./"). Put
+# your tokens in .env, then run `docker compose run --rm superagent runepost init`.
+# See README.md.
+
+name: superagent
+
+services:
+  superagent:
+    image: ghcr.io/nerdbynature/superagent:latest
+    stdin_open: true
+    tty: true
+    init: true
+    stop_grace_period: 2h
+    # Uncomment to run the loop instead of a shell:
+    # command: ["daemon"]
+    working_dir: /workspace
+
+    environment:
+      # Host user mapping: files in the project stay yours. Non-zero.
+      # bash does not export UID, hence PUID/PGID (set them in .env).
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+
+      # Task source token for runepost itself (issues, labels, comments); the
+      # name must match token-env in .runepost/config.yaml. Removed from the
+      # harnesses' environment. Set what you use in .env.
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      # CLICKUP_TOKEN: "${CLICKUP_TOKEN:-}"
+
+      # For the harnesses: a NARROW token that can push feature branches and
+      # open pull requests (no merge, no issue writes). Also used by copilot.
+      GH_TOKEN: "${GH_TOKEN:-}"
+
+      # Harness API keys. Leave unset to log in interactively instead.
+      # ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      # OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      # GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      # OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+
+      # Git identity inside the container.
+      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
+      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
+      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+
+    volumes:
+      # The project the agents work on. Runepost keeps its config and state in
+      # <project>/.runepost (git-ignored by `runepost init`). Compose file
+      # elsewhere? Change the left side to the project path.
+      - ./:/workspace
+
+      # Logins and harness state. Survives `down`; `down -v` wipes it.
+      - agent-home:/home/agent
+
+      # Push access over SSH (readable by PUID/PGID) and/or your git config.
+      # Not needed when GH_TOKEN is set and you push over HTTPS.
+      # - ~/.ssh:/home/agent/.ssh:ro
+      # - ~/.gitconfig:/home/agent/.gitconfig:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  agent-home:

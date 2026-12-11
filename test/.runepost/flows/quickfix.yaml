@@ -1,0 +1,26 @@
+# One agent step plus tests: the cheapest real agent run.
+name: quickfix
+description: Small, well-defined code change (a bug, a tweak). One implement step, then tests.
+done:
+  github: quickfix-done
+
+steps:
+  - id: fix
+    name: Fix
+    status: { github: quickfix-fix }
+    agent: [claude/fix]
+    timeout: 15m
+
+  - id: fix-test
+    name: Test
+    status: { github: quickfix-test }
+    builtin: run
+    command: make check
+    timeout: 5m
+    on-fail: fix             # failing tests send the output back to the agent
+
+  - id: fix-finalize
+    name: Finalize
+    status: { github: quickfix-finalize }
+    builtin: rebase
+    agent: [claude/rebase]

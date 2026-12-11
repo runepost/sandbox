@@ -6,7 +6,7 @@ PLATFORMS  ?= linux/amd64,linux/arm64
 BUILDER    ?= superagent
 PUSH       ?=
 
-.PHONY: build versions
+.PHONY: build versions test-up test-daemon test-reset
 
 # Print the exact versions a build would use.
 versions:
@@ -28,8 +28,25 @@ build:
 	  docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
 	    --cache-from type=registry,ref=$(IMAGE):buildcache \
 	    --cache-to type=registry,ref=$(IMAGE):buildcache,mode=max \
-	    $$args $$tags --push build/superagent; \
+	    $$args $$tags --push -f build/superagent/Dockerfile .; \
 	else \
-	  docker buildx build $$args $$tags --load build/superagent; \
+	  docker buildx build $$args $$tags --load -f build/superagent/Dockerfile .; \
 	  echo "Built $(IMAGE):$(TAG) and :latest for this host (not pushed; use PUSH=1)"; \
 	fi
+
+# --- Test sandbox (./test, compose.test.yaml) -------------------------------
+TEST_COMPOSE = docker compose -f compose.test.yaml
+export PUID ?= $(shell id -u)
+export PGID ?= $(shell id -g)
+
+# Shell in the test container (prepares the sandbox git repo first).
+test-up:
+	$(TEST_COMPOSE) run --rm superagent-test
+
+# Run the runepost loop against the sandbox in the background.
+test-daemon:
+	$(TEST_COMPOSE) run -d --rm superagent-test bash -c './setup.sh && exec runepost run --watch'
+
+# Throw away the sandbox repo, task state and worktrees (keeps config, flows, logins).
+test-reset:
+	rm -rf test/.git test/.runepost/tasks test/.runepost/archive test/.runepost/state test/.runepost/locks test/.runepost/worktrees

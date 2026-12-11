@@ -13,7 +13,8 @@ name: superagent
 services:
   superagent:
     build:
-      context: ./build/superagent
+      context: .
+      dockerfile: build/superagent/Dockerfile
       args:
         # Pin these for reproducible builds. "latest" resolves at build time
         # and is cached until you change the value or build with --no-cache.
@@ -25,6 +26,7 @@ services:
         CLAUDE_VERSION: "${CLAUDE_VERSION:-latest}"
         COPILOT_VERSION: "${COPILOT_VERSION:-latest}"
         PI_VERSION: "${PI_VERSION:-latest}"
+        AGENT_VERSION: "${AGENT_VERSION:-latest}"
     # Tagged {year}.{week} by `make build` (TAG), "latest" otherwise.
     image: ghcr.io/nerdbynature/superagent:${TAG:-latest}
 
@@ -34,9 +36,9 @@ services:
     tty: true
     init: true
 
-    # Graceful shutdown: on `docker compose stop` running jobs finish, no new
-    # ones start. Must cover AUTO_SHUTDOWN_TIMEOUT (default 2h). Run detached
-    # without a shell with:  command: ["daemon"]
+    # Graceful shutdown: on `docker compose stop` running steps finish, no new
+    # ones start (a second signal aborts them; they resume on the next start).
+    # Run the runepost loop with:  command: ["daemon"]  (= runepost run --watch)
     stop_grace_period: 2h
     # command: ["daemon"]
 
@@ -50,26 +52,14 @@ services:
       ENABLE_CRON: "false"
       # CRONTAB_FILE: /config/crontab
 
-      # --- Autonomous processing (docs/autonomous.md) ---------------------
-      # "true": cron runs one job per worktree under AUTO_WORKTREE_PATH that
-      # picks the task closest to done and runs `/superflow {id} {step}`.
-      # This owns the agent's crontab (CRONTAB_FILE is ignored).
-      AUTO_ENABLED: "${AUTO_ENABLED:-false}"
-      AUTO_WORKTREE_PATH: "${AUTO_WORKTREE_PATH:-.ai/worktrees}"   # relative to /workspace
-      AUTO_INTERVAL_MINUTES: "${AUTO_INTERVAL_MINUTES:-5}"
-      AUTO_CLAUDE_PARALLEL: "${AUTO_CLAUDE_PARALLEL:-1}"           # 0 disables a harness
-      AUTO_OPENCODE_PARALLEL: "${AUTO_OPENCODE_PARALLEL:-1}"
-      AUTO_COPILOT_PARALLEL: "${AUTO_COPILOT_PARALLEL:-1}"
-      AUTO_PI_PARALLEL: "${AUTO_PI_PARALLEL:-1}"
-      # Intake: one extra job fetches tickets assigned to AUTO_ASSIGNEE and
-      # tagged AUTO_MACHINE_NAME (ClickUp tag / GitHub label) and creates tasks.
-      # Every task update also sets/removes the tag AUTO_TURN_TAG.
-      AUTO_ASSIGNEE: "${AUTO_ASSIGNEE:-}"
-      AUTO_MACHINE_NAME: "${AUTO_MACHINE_NAME:-}"
-      AUTO_TURN_TAG: "${AUTO_TURN_TAG:-turn-user}"
-      AUTO_INTAKE_INTERVAL_MINUTES: "${AUTO_INTAKE_INTERVAL_MINUTES:-10}"
-      AUTO_INTAKE_MODEL: "${AUTO_INTAKE_MODEL:-haiku}"
-      AUTO_SHUTDOWN_TIMEOUT: "${AUTO_SHUTDOWN_TIMEOUT:-7200}"      # keep <= stop_grace_period
+      # --- Runepost (task source) -----------------------------------------
+      # Config lives in the project: /workspace/.runepost/config.yaml
+      # (`runepost init` creates it). Token for the task source (issues,
+      # labels, comments), named by token-env in that config. It is removed
+      # from the harnesses' environment. Give the harnesses their own, narrower
+      # GH_TOKEN (push feature branches, open PRs) further down.
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      CLICKUP_TOKEN: "${CLICKUP_TOKEN:-}"
 
       # --- API keys (passed through from your shell or .env) --------------
       # Leave unset to log in interactively instead; the login is stored in
@@ -78,7 +68,7 @@ services:
       # OPENAI_API_KEY: "${OPENAI_API_KEY:-}"            # opencode, pi
       # GEMINI_API_KEY: "${GEMINI_API_KEY:-}"            # opencode, pi
       # OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"    # opencode, pi
-      # GH_TOKEN: "${GH_TOKEN:-}"                        # copilot (token with Copilot access)
+      GH_TOKEN: "${GH_TOKEN:-}"   # harnesses: narrow token (push branches, open PRs); copilot needs Copilot access
 
       # --- Git identity inside the container -----------------------------
       GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
@@ -89,13 +79,6 @@ services:
     volumes:
       # The project the agents work on. This is the one you will edit.
       - ./:/workspace
-
-      # The Obsidian vault folder of THIS project, mounted at /workspace/superflow
-      # (superflow state: task-{id}.md files, tasks/, archive/). Point it at the
-      # project's folder in your vault, e.g.
-      #   SUPERFLOW_DIR=~/Obsidian/vault/macbook/projects/cottoncast-studio
-      # The repo's .git/info/exclude ignores /superflow/ (superflow adds it).
-      - ${SUPERFLOW_DIR:-./superflow}:/workspace/superflow
 
       # All harness state: logins, sessions, settings, uv/npm caches.
       #   ~/.claude  ~/.claude.json   claude
@@ -120,10 +103,6 @@ services:
       # creates a directory in its place). Format: standard user crontab,
       # e.g.  0 9 * * 1-5  cd /workspace && claude -p "summarise open TODOs" >> ~/cron.log 2>&1
       # - ./config/crontab:/config/crontab:ro
-
-      # Step -> harness/model routing for autonomous mode (see
-      # build/superagent/autonomous/autonomous.sh for the default to copy).
-      # - ./config/autonomous.sh:/config/autonomous.sh:ro
 
     working_dir: /workspace
 

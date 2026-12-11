@@ -1,0 +1,53 @@
+# The full loop: spec -> plan -> implement -> test -> review -> finalize.
+# Shows approval gates, fallback chains across harnesses, backward jumps
+# and per-step retry policy.
+name: feature
+description: New functionality that needs a spec and a plan before code. Human approves the spec.
+done:
+  github: feature-done
+
+steps:
+  - id: spec
+    name: Spec
+    status: { github: feature-spec }
+    agent: [claude/spec]
+    approval: always         # always parks for you after the spec
+    timeout: 20m
+    max-turns: 3
+
+  - id: plan
+    name: Plan
+    status: { github: feature-plan }
+    agent: [opencode/planner, claude/plan]   # fallback chain, tried in order
+    on-error: ask            # park immediately instead of retrying
+
+  - id: implement
+    name: Implement
+    status: { github: feature-implement }
+    agent: [claude/implement]
+    worktree: persistent     # keeps node_modules etc. between runs
+    timeout: 45m
+    can-goto: [review]       # may skip the test step when only docs changed
+
+  - id: feature-test
+    name: Test
+    status: { github: feature-test }
+    builtin: run
+    command: make check
+    timeout: 10m
+    worktree: persistent
+    on-fail: implement
+
+  - id: review
+    name: Review
+    status: { github: feature-review }
+    agent: [copilot/review, claude/review]
+    worktree: persistent
+    retries: 1
+
+  - id: feature-finalize
+    name: Finalize
+    status: { github: feature-finalize }
+    worktree: persistent
+    builtin: rebase
+    agent: [claude/rebase]

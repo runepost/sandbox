@@ -14,9 +14,30 @@ ARG CLAUDE_VERSION=latest
 ARG COPILOT_VERSION=latest
 ARG PI_VERSION=latest
 
+# The `runepost` binary is built and released from its own repository
+# (github.com/runepost/agent) and downloaded here. AGENT_VERSION is a release
+# tag such as v1.2.3, or "latest".
+ARG AGENT_REPO=runepost/agent
+ARG AGENT_VERSION=latest
+
 # Source stages for node and uv, copied into the Debian base below.
 FROM node:${NODE_VERSION}-trixie-slim AS node
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+# The runepost binary: a static linux release asset named
+# runepost-linux-<arch> (amd64, arm64). To test an unreleased build, put a
+# file named `runepost` in a directory and build with
+#   --build-context agent-dl=/path/to/that/dir
+FROM debian:trixie-slim AS agent-dl
+ARG TARGETARCH
+ARG AGENT_REPO
+ARG AGENT_VERSION
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN if [ "$AGENT_VERSION" = "latest" ]; then path="latest/download"; else path="download/$AGENT_VERSION"; fi \
+ && curl -fsSL -o /runepost "https://github.com/${AGENT_REPO}/releases/${path}/runepost-linux-${TARGETARCH}" \
+ && chmod +x /runepost
 
 # ---------------------------------------------------------------------------
 # Base: Debian trixie slim
@@ -37,11 +58,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   ca-certificates       : TLS for curl/npm/git
 #   openssh-client        : git over ssh
 #   ripgrep, jq, less, procps : tools the harnesses lean on
-#   redis-server/tools    : locks for the autonomous runner (docs/autonomous.md)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         ca-certificates curl git cron gosu openssh-client \
-        ripgrep jq less procps redis-server redis-tools \
+        ripgrep jq less procps \
  && rm -rf /var/lib/apt/lists/*
 
 # Node + npx (npm is needed to install the harnesses) and uv + uvx.
@@ -71,12 +91,10 @@ RUN groupadd --gid 1000 agent \
  && mkdir -p /workspace \
  && chown agent:agent /workspace
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-# Autonomous runner: lock helpers + default routing in /usr/local/lib/superagent,
-# commands (superagent-tick, -sync-cron, -ctl) in /usr/local/bin.
-COPY autonomous/lib.sh autonomous/autonomous.sh /usr/local/lib/superagent/
-COPY autonomous/superagent-tick autonomous/superagent-sync-cron autonomous/superagent-ctl autonomous/superagent-intake /usr/local/bin/
-RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/superagent-*
+COPY build/superagent/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --from=agent-dl /runepost /usr/local/bin/runepost
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+ && mkdir -p /config
 
 # Global installs are owned by root, so in-place self-updates cannot work.
 # Update by rebuilding with a new *_VERSION build arg instead.
@@ -84,7 +102,7 @@ ENV DISABLE_AUTOUPDATER=1 \
     HOME=/home/agent
 
 # Paths that hold state and should be volumes (see compose.yaml):
-#   /workspace   the project the agents work on
+#   /workspace   the project the agents work on (runepost state: /workspace/.runepost)
 #   /home/agent  logins, sessions, settings, caches of every harness
 #                (~/.claude, ~/.claude.json, ~/.config/opencode,
 #                 ~/.local/share/opencode, ~/.copilot, ~/.pi, ~/.cache/uv)

@@ -1,0 +1,40 @@
+# Exercises every harness and the failure paths: a step that is allowed to
+# loop back, an explicit retry budget, and a review that can jump anywhere.
+name: multi-harness
+description: Same change built by one harness and reviewed by two others. Use to compare harnesses or test fallbacks.
+done:
+  github: multi-done
+
+steps:
+  - id: build
+    name: Build
+    status: { github: multi-build }
+    agent: [opencode/build, claude/implement]
+    on-error: retry
+    retries: 3
+    timeout: 30m
+
+  - id: multi-check
+    name: Check
+    status: { github: multi-check }
+    builtin: run
+    command: make check
+    on-fail: build
+
+  - id: review-copilot
+    name: Review (copilot)
+    status: { github: multi-review-copilot }
+    agent: [copilot/review]
+    on-error: ask
+
+  - id: review-claude
+    name: Review (claude)
+    status: { github: multi-review-claude }
+    agent: [claude/review]
+    can-goto: [multi-finalize]
+
+  - id: multi-finalize
+    name: Finalize
+    status: { github: multi-finalize }
+    builtin: rebase
+    agent: [claude/rebase]

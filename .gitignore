@@ -1,1 +1,11 @@
 /.ai
+.env
+
+# test sandbox: runtime state only (config, flows and prompts are tracked)
+/test/.runepost/tasks/
+/test/.runepost/archive/
+/test/.runepost/state/
+/test/.runepost/locks/
+/test/.runepost/worktrees/
+/test/.runepost/config.local.yaml
+/test/node_modules/
