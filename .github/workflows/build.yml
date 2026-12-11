@@ -41,27 +41,3 @@ jobs:
       # Resolves the latest versions, builds amd64 + arm64, pushes
       # {year}.{week} and latest. Same command you run locally.
       - run: make build PUSH=1
-
-  # Keep the last 26 weekly tags; delete older ones. The action understands
-  # multi-arch images, so it never removes the per-platform manifests of a
-  # tag that is kept. `latest` and `buildcache` are never matched.
-  cleanup:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: snok/container-retention-policy@v3.0.0
-        with:
-          # Personal account: use "user". Organisation: its name.
-          account: user
-          # Needs a classic PAT with read:packages + delete:packages; the
-          # built-in GITHUB_TOKEN cannot delete package versions.
-          token: ${{ secrets.PACKAGES_TOKEN }}
-          image-names: superagent
-          # Only weekly tags like 2026.48.
-          image-tags: "20??.??"
-          tag-selection: tagged
-          cut-off: 26w
-          keep-n-most-recent: 26
-          # Safe first run: only logs what would be deleted.
-          # Set to false once the log looks right.
-          dry-run: true
