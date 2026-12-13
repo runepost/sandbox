@@ -149,12 +149,12 @@ for hh in "${harnesses[@]}"; do
 done
 
 # Usage-limit window recorded by runepost.
-if [ -f "$RP/state/harness.json" ]; then
+if [ -f "$RP/run/state/harness.json" ]; then
   now="$(date -u +%s)"
   while IFS=$'\t' read -r name until; do
     [ -n "$until" ] && [ "$(date -u -d "$until" +%s 2>/dev/null || echo 0)" -gt "$now" ] \
       && warn "$name is in a usage-limit window until $until"
-  done < <(jq -r 'to_entries[]? | [.key, (.value["blocked-until"] // .value.blocked_until // "")] | @tsv' "$RP/state/harness.json" 2>/dev/null)
+  done < <(jq -r 'to_entries[]? | [.key, (.value["blocked-until"] // .value.blocked_until // "")] | @tsv' "$RP/run/state/harness.json" 2>/dev/null)
 fi
 
 # ---------------------------------------------------------------- agents

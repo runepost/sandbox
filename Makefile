@@ -54,6 +54,6 @@ test-up:
 test-daemon:
 	$(TEST_COMPOSE) run -d --rm superagent-test bash -c './setup.sh && exec runepost run --watch'
 
-# Throw away task state and worktrees (keeps config, flows, logins).
+# Throw away task state and worktrees (.runepost/run; keeps config, flows, logins).
 test-reset:
-	cd $(SANDBOX_DIR)/.runepost && rm -rf tasks archive state locks worktrees controller
+	rm -rf $(SANDBOX_DIR)/.runepost/run

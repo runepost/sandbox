@@ -2,7 +2,7 @@
 
 The sandbox is the separate `superagent-sandbox` repository, expected next to this one (`../superagent-sandbox`; override with `SANDBOX_DIR` in `.env`). It is a small Node project (no dependencies, `make check` runs lint and tests) with a complete `.runepost/` folder. [`compose.test.yaml`](../compose.test.yaml) mounts it at `/workspace` in a separate container with its own login volume (`test-home`), so you can exercise flows without touching a real project, SSH keys or git config.
 
-Runepost refuses a `.runepost/` that git tracks, so the sandbox keeps its config, flows and prompts in a tracked `runepost-config/` folder, and `setup.sh` links them into the untracked `.runepost/` (which also holds runepost's state and your `config.local.yaml`). Run `./setup.sh` once in the sandbox after cloning it.
+The sandbox's `.runepost/` holds the config, flows and prompts (tracked in the sandbox repo). Runepost keeps its own state in `.runepost/run/` and your local overrides in `.runepost/config.local.yaml`; both are excluded from git by `./setup.sh` (or `runepost validate --fix`).
 
 ## Run it
 
@@ -15,7 +15,7 @@ git clone git@github.com:<you>/superagent-sandbox.git ../superagent-sandbox
 You need a throwaway GitHub repo for the issues (the task sources are GitHub and ClickUp) and an image: `make build`, or the published one is pulled automatically.
 
 1. Put `GITHUB_TOKEN` (triage or write on that repo) in `.env`, plus `ANTHROPIC_API_KEY`, or log in once with `claude` in the container. `GH_TOKEN` is optional (the sandbox never pushes).
-2. Edit `runepost-config/config.yaml` in the sandbox (put your overrides in `.runepost/config.local.yaml`): `sources.github.repo` and `sources.github.assignee`.
+2. Edit `.runepost/config.yaml` in the sandbox (put your overrides in `.runepost/config.local.yaml`): `sources.github.repo` and `sources.github.assignee`.
 3. `make test-up`. This makes sure the sandbox is a git repo (`setup.sh`, idempotent) and opens a shell:
 
 ```bash
@@ -41,7 +41,7 @@ Create an issue, assign it to yourself, and add the label `superagent-test` (the
 
 Suggested order: `check` first (proves labels, worktree, commit and rebase work), then `quickfix`, then whatever you want to evaluate. Example issue for `quickfix`: "slugify should truncate at 50 characters".
 
-Steer a task: remove the `needs-user` label to hand it back, move the `status:` label to jump steps, add comments for the agent to read. Step instructions are in `runepost-config/prompts/<step-id>.md` in the sandbox.
+Steer a task: remove the `needs-user` label to hand it back, move the `status:` label to jump steps, add comments for the agent to read. Step instructions are in `.runepost/prompts/<step-id>.md` in the sandbox.
 
 ## Notes
 
