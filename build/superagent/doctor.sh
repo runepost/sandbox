@@ -16,7 +16,8 @@
 #   - the agent and the skills it lists exist
 #   - (full mode) a tiny prompt run exactly the way runepost starts it (same
 #     binary, --agent, --model and `harness.<name>.args`) really answers
-# plus the commands of `builtin: run` steps, usage-limit state, and
+# plus the project MCP configs (and that none shadows runepost's own injected
+# server), the commands of `builtin: run` steps, usage-limit state, and
 # `runepost validate`.
 #
 # Exit status: 0 = nothing failed, 1 = at least one FAIL.
@@ -249,6 +250,40 @@ if [ "$LIVE" -eq 1 ]; then
     fi
   done
 fi
+
+# ------------------------------------------------------------ MCP servers
+# runepost adds its own MCP server (post_comment, reject, goto_step,
+# request_user) to every run: claude gets a per-run --mcp-config, opencode gets
+# OPENCODE_CONFIG_CONTENT. Its URL and token change on every run, so it must not
+# be written into a project config. What a project config is for is the OTHER
+# MCP servers the agents need (databases, issue trackers, docs...).
+hdr "MCP servers"
+ok "runepost's own MCP server is injected into every run; do not list it in a project config"
+mcp_check() { # harness file jq-path hint
+  local h="$1" f="$2" key="$3" hint="$4" names n
+  if [ -z "$f" ]; then
+    warn "$h: no project MCP config. $hint"; return
+  fi
+  if ! names="$(yq -p json -o y -r "$key // {} | keys | .[]" "$WORKDIR/$f" 2>&1)"; then
+    warn "$h: $f is not valid JSON ($(printf '%s' "$names" | oneline 100)); runepost still injects its own server"; return
+  fi
+  if printf '%s\n' "$names" | grep -qx runepost; then
+    warn "$h: $f defines a server named 'runepost'. runepost injects its own per run (new URL and token every time), so this entry is stale or shadowed: remove it"
+  fi
+  n="$(printf '%s\n' "$names" | grep -c . || true)"
+  ok "$h: $f lists $n project server(s)${names:+: $(printf '%s' "$names" | tr '\n' ' ')}"
+}
+first_file() { local x; for x in "$@"; do [ -f "$WORKDIR/$x" ] && { printf '%s' "$x"; return; }; done; }
+for h in "${harnesses[@]}"; do
+  case "$h" in
+  claude)
+    mcp_check claude "$(first_file .mcp.json)" '.mcpServers' \
+      "Add your own servers (not runepost's) with: claude mcp add --scope project <name> -- <command>, or write .mcp.json: {\"mcpServers\": {\"<name>\": {\"command\": \"...\", \"args\": []}}}" ;;
+  opencode)
+    mcp_check opencode "$(first_file opencode.json .opencode/opencode.json)" '.mcp' \
+      "Add your own servers (not runepost's) under \"mcp\" in opencode.json: {\"mcp\": {\"<name>\": {\"type\": \"local\", \"command\": [\"...\"]}}}" ;;
+  esac
+done
 
 # ----------------------------------------------- commands of builtin steps
 hdr "commands run by builtin steps"
