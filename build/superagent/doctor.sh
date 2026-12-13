@@ -225,12 +225,25 @@ done
 
 # ------------------------------------------- live run, as runepost does it
 if [ "$LIVE" -eq 1 ]; then
-  hdr "live runs (a tiny prompt per definition, started the way runepost starts it)"
+  hdr "live runs (each definition started the way runepost starts it; step agents must reach runepost's MCP server)"
   PROMPT="Reply with the single word: ok"
   for d in "${defs_order[@]}"; do
     hh="$(d_harness "$d")"; ag="$(d_agent "$d")"; md="$(d_model "$d")"
     [[ -n "${h_ok[$hh]:-}" ]] || continue
     [ "${static_ok[$d]:-}" = "0" ] && continue       # a skill is missing: say so, don't spend tokens
+    if [ "${used_by[$d]}" != "orchestrator" ]; then
+      # a step agent steers the flow through runepost's MCP server: prove the
+      # call arrives (runepost probe runs it exactly as a step, posts nothing)
+      ans="$(cd "$WORKDIR" && runepost probe --timeout "${LIVE_TIMEOUT}s" "$d" 2>&1)"; rc=$?
+      if [ $rc -eq 0 ]; then
+        ok "$d: answered and called runepost's MCP server"
+      else
+        msg="$d: $(printf '%s' "${ans#runepost: $d: }" | oneline 400)"
+        [ "${static_ok[$d]:-}" = "missing" ] && msg="$msg; agent '$ag' not found, expected $(agent_hint "$hh" "$ag")"
+        fail "$msg (used by ${used_by[$d]})"
+      fi
+      continue
+    fi
     bin="$(h_bin "$hh")"
     extra=(); while IFS= read -r a; do [ -n "$a" ] && extra+=("$a"); done < <(cfgq ".harness.\"$hh\".args[]?")
     case "$hh" in
@@ -259,11 +272,10 @@ fi
 # MCP servers the agents need (databases, issue trackers, docs...).
 hdr "MCP servers"
 ok "runepost's own MCP server is injected into every run; do not list it in a project config"
+[ "$LIVE" -eq 1 ] || printf '          (run superagent-doctor without --quick to prove every step agent can call it)\n'
 mcp_check() { # harness file jq-path hint
   local h="$1" f="$2" key="$3" hint="$4" names n
-  if [ -z "$f" ]; then
-    warn "$h: no project MCP config. $hint"; return
-  fi
+  [ -n "$f" ] || return   # no project servers: fine, runepost's own is injected
   if ! names="$(yq -p json -o y -r "$key // {} | keys | .[]" "$WORKDIR/$f" 2>&1)"; then
     warn "$h: $f is not valid JSON ($(printf '%s' "$names" | oneline 100)); runepost still injects its own server"; return
   fi
