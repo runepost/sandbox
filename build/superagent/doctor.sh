@@ -102,7 +102,9 @@ done
 # ------------------------------------------------------------- harnesses
 hdr "harnesses used (${harnesses[*]:-none})"
 
-login_status() { # prints a reason; returns 0 when logged in
+# Whether a harness can run is not the same as being logged in: claude and
+# copilot need a login, opencode does not (it can use a local model).
+login_status() { # prints a reason; returns 0 when OK to use
   case "$1" in
     claude)
       [ -n "${ANTHROPIC_API_KEY:-}" ] && { echo "ANTHROPIC_API_KEY set"; return 0; }
@@ -112,13 +114,15 @@ login_status() { # prints a reason; returns 0 when logged in
       fi
       echo "not logged in (run '$2' and /login, or set ANTHROPIC_API_KEY)"; return 1 ;;
     opencode)
+      # A login is optional: opencode also runs local models, which need none.
+      # Report what is there; the live run decides whether it works.
       local v n
       for v in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY; do
         [ -n "${!v:-}" ] && { echo "$v set"; return 0; }
       done
       n="$("$2" auth list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -Eo '[0-9]+ credentials?' | grep -Eo '[0-9]+')"
       [ "${n:-0}" -gt 0 ] && { echo "$n credential(s)"; return 0; }
-      echo "no credentials (run '$2 auth login', or set a provider API key)"; return 1 ;;
+      echo "no login (not required: local models need none; the live run checks it works)"; return 0 ;;
     copilot)
       local t
       for t in COPILOT_GITHUB_TOKEN GH_TOKEN; do

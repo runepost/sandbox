@@ -71,9 +71,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   openssh-client        : git over ssh
 #   ripgrep, jq, less, procps : tools the harnesses lean on
 #   make                  : flows run `make check` and friends
+#   gh                    : agents that push a branch and open a pull request
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-        ca-certificates curl git cron gosu openssh-client make \
+        ca-certificates curl git gh cron gosu openssh-client make \
         ripgrep jq less procps \
  && rm -rf /var/lib/apt/lists/*
 
