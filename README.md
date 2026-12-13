@@ -63,10 +63,10 @@ That is the whole loop. Stop with `docker compose stop` (running steps finish fi
 
 ## Try it without risk
 
-[`test/`](test/) is a sandbox project with a finished `.runepost/` (five flows from "free, no AI" to "three harnesses reviewing each other") and its own compose file:
+The sandbox is its own repository, `superagent-sandbox`, expected at `../superagent-sandbox` (see [docs/testing.md](docs/testing.md)). It is a project with a finished `.runepost/` (five flows from "free, no AI" to "three harnesses reviewing each other") and its own compose file:
 
 ```bash
-make test-up       # shell in a throwaway container with ./test mounted
+make test-up       # shell in a throwaway container with the sandbox mounted
 ```
 
 [docs/testing.md](docs/testing.md) has the walkthrough.

@@ -29,6 +29,9 @@ services:
         AGENT_VERSION: "${AGENT_VERSION:-latest}"
     # Tagged {year}.{week} by `make build` (TAG), "latest" otherwise.
     image: ghcr.io/nerdbynature/superagent:${TAG:-latest}
+    # Build from this checkout on `up`/`run` (cached layers make this cheap)
+    # instead of reusing whatever is already tagged locally.
+    pull_policy: build
 
     # Interactive TUIs need a TTY. `init` reaps zombie processes from cron
     # and the harnesses' child processes.
@@ -40,7 +43,7 @@ services:
     # ones start (a second signal aborts them; they resume on the next start).
     # Run the runepost loop with:  command: ["daemon"]  (= runepost run --watch)
     stop_grace_period: 2h
-    # command: ["daemon"]
+    command: ["daemon"]
 
     environment:
       # --- Host user mapping (see entrypoint.sh) -------------------------
@@ -78,7 +81,10 @@ services:
 
     volumes:
       # The project the agents work on. This is the one you will edit.
-      - ./:/workspace
+      - ${SANDBOX_DIR:-../superagent-sandbox}:/workspace
+      # runepost refuses a tracked .runepost, so it lives in this repo and is
+      # mounted over the sandbox project.
+      - ./config/sandbox/.runepost:/workspace/.runepost
 
       # All harness state: logins, sessions, settings, uv/npm caches.
       #   ~/.claude  ~/.claude.json   claude

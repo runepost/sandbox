@@ -42,7 +42,10 @@ services:
       GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent-test@localhost}"
 
     volumes:
-      - ./test:/workspace
+      - ${SANDBOX_DIR:-../superagent-sandbox}:/workspace
+      # runepost refuses a tracked .runepost, so it lives in this repo and is
+      # mounted over the sandbox project.
+      - ./config/sandbox/.runepost:/workspace/.runepost
       - test-home:/home/agent
 
     security_opt:

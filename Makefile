@@ -35,6 +35,8 @@ build:
 	fi
 
 # --- Test sandbox (./test, compose.test.yaml) -------------------------------
+SANDBOX_DIR ?= ../superagent-sandbox
+export SANDBOX_DIR
 TEST_COMPOSE = docker compose -f compose.test.yaml
 export PUID ?= $(shell id -u)
 export PGID ?= $(shell id -g)
@@ -47,6 +49,6 @@ test-up:
 test-daemon:
 	$(TEST_COMPOSE) run -d --rm superagent-test bash -c './setup.sh && exec runepost run --watch'
 
-# Throw away the sandbox repo, task state and worktrees (keeps config, flows, logins).
+# Throw away task state and worktrees (keeps config, flows, logins).
 test-reset:
-	rm -rf test/.git test/.runepost/tasks test/.runepost/archive test/.runepost/state test/.runepost/locks test/.runepost/worktrees
+	cd config/sandbox/.runepost && rm -rf tasks archive state locks worktrees
