@@ -56,4 +56,4 @@ test-daemon:
 
 # Throw away task state and worktrees (keeps config, flows, logins).
 test-reset:
-	cd config/sandbox/.runepost && rm -rf tasks archive state locks worktrees
+	cd $(SANDBOX_DIR)/.runepost && rm -rf tasks archive state locks worktrees controller

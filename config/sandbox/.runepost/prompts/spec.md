@@ -1,1 +1,0 @@
-Write the spec as a short markdown document: goal, non-goals, behaviour with examples, edge cases. Do not write code. If the task is ambiguous in a way that changes the design, ask with `request_user`.

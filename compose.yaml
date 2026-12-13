@@ -83,9 +83,6 @@ services:
     volumes:
       # The project the agents work on. This is the one you will edit.
       - ${SANDBOX_DIR:-../superagent-sandbox}:/workspace
-      # runepost refuses a tracked .runepost, so it lives in this repo and is
-      # mounted over the sandbox project.
-      - ./config/sandbox/.runepost:/workspace/.runepost
 
       # All harness state: logins, sessions, settings, uv/npm caches.
       #   ~/.claude  ~/.claude.json   claude
