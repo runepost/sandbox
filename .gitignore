@@ -2,6 +2,7 @@
 .env
 
 # sandbox runtime state and machine-local config (the flows/prompts are tracked)
+/config/sandbox/.runepost/controller/
 /config/sandbox/.runepost/tasks/
 /config/sandbox/.runepost/archive/
 /config/sandbox/.runepost/state/

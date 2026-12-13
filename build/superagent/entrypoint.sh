@@ -39,6 +39,13 @@ if [ "${1:-}" = "daemon" ] || [ "${1:-}" = "once" ] || { [ "${1:-}" = "runepost"
         once)   set -- runepost run ;;
     esac
     shift   # drop "runepost"; the binary is called by absolute path below
+    # runepost writes its log to a file, not to stdout. Stream it so errors
+    # (failed pickups, failed steps) show up in `docker logs`.
+    runepost_log="$AGENT_HOME/.local/state/runepost/runepost.log"
+    gosu agent mkdir -p "$(dirname "$runepost_log")"
+    gosu agent touch "$runepost_log"
+    gosu agent tail -n 0 -F "$runepost_log" &
+    tailer=$!
     gosu agent /usr/local/bin/runepost "$@" <&0 &
     child=$!
     on_term() { kill -TERM "$child" 2>/dev/null || true; }
@@ -46,6 +53,7 @@ if [ "${1:-}" = "daemon" ] || [ "${1:-}" = "once" ] || { [ "${1:-}" = "runepost"
     trap : INT       # Ctrl-C belongs to the foreground process, not to us
     status=0
     while kill -0 "$child" 2>/dev/null; do wait "$child" || status=$?; done
+    kill "$tailer" 2>/dev/null || true
     exit "$status"
 fi
 
