@@ -272,6 +272,27 @@ mcp_check() { # harness file jq-path hint
   fi
   n="$(printf '%s\n' "$names" | grep -c . || true)"
   ok "$h: $f lists $n project server(s)${names:+: $(printf '%s' "$names" | tr '\n' ' ')}"
+  [ "$h" = claude ] && claude_mcp_approved "$names"
+}
+# claude starts a server from .mcp.json only once it is approved: in a settings
+# file (enableAllProjectMcpServers / enabledMcpjsonServers) or interactively
+# (stored in ~/.claude.json for this project). An unapproved one is skipped
+# silently on every unattended run.
+claude_mcp_approved() {
+  local names="$1" sf approved="" all="" x
+  for sf in "$WORKDIR/.claude/settings.json" "$WORKDIR/.claude/settings.local.json" "$H/.claude/settings.json"; do
+    [ -f "$sf" ] || continue
+    [ "$(yq -p json -o y -r '.enableAllProjectMcpServers // false' "$sf" 2>/dev/null)" = true ] && all=1
+    approved+="$(yq -p json -o y -r '.enabledMcpjsonServers // [] | .[]' "$sf" 2>/dev/null)"$'\n'
+  done
+  if [ -f "$H/.claude.json" ]; then
+    approved+="$(yq -p json -o y -r ".projects[\"$WORKDIR\"].enabledMcpjsonServers // [] | .[]" "$H/.claude.json" 2>/dev/null)"$'\n'
+  fi
+  [ -n "$all" ] && return
+  for x in $names; do
+    printf '%s\n' "$approved" | grep -qx "$x" && continue
+    warn "claude: MCP server '$x' in .mcp.json is not approved, so unattended runs skip it. Approve it once by running 'claude' in $WORKDIR, or add \"enabledMcpjsonServers\": [\"$x\"] to .claude/settings.json"
+  done
 }
 first_file() { local x; for x in "$@"; do [ -f "$WORKDIR/$x" ] && { printf '%s' "$x"; return; }; done; }
 for h in "${harnesses[@]}"; do
