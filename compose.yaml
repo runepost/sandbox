@@ -30,9 +30,9 @@ services:
         AGENT_VERSION: "${AGENT_VERSION:-latest}"
     # Tagged {year}.{week} by `make build` (TAG), "latest" otherwise.
     image: ghcr.io/nerdbynature/superagent:${TAG:-latest}
-    # Build from this checkout on `up`/`run` (cached layers make this cheap)
-    # instead of reusing whatever is already tagged locally.
-    pull_policy: build
+    # `docker compose up` uses the image tagged above. Build it with `make build`
+    # (it resolves exact tool and runepost versions, so new releases are picked
+    # up). A plain `docker compose build` keeps cached "latest" layers.
 
     # Interactive TUIs need a TTY. `init` reaps zombie processes from cron
     # and the harnesses' child processes.
