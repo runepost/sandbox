@@ -6,7 +6,12 @@ PLATFORMS  ?= linux/amd64,linux/arm64
 BUILDER    ?= superagent
 PUSH       ?=
 
-.PHONY: build versions test-up test-daemon test-reset
+.PHONY: build versions doctor test-up test-daemon test-reset
+
+# Full readiness check in the running container (logins, agents, skills, and a
+# live prompt per harness). Add DOCTOR_ARGS=--quick to skip the live prompts.
+doctor:
+	docker compose exec -u agent superagent superagent-doctor $(DOCTOR_ARGS)
 
 # Print the exact versions a build would use.
 versions:

@@ -46,6 +46,9 @@ if [ "${1:-}" = "daemon" ] || [ "${1:-}" = "once" ] || { [ "${1:-}" = "runepost"
     gosu agent touch "$runepost_log"
     gosu agent tail -n 0 -F "$runepost_log" &
     tailer=$!
+    # Report anything that would stop the flows from running (static checks
+    # only: no tokens spent). Run `superagent-doctor` for the full check.
+    gosu agent /usr/local/bin/superagent-doctor --quick || true
     gosu agent /usr/local/bin/runepost "$@" <&0 &
     child=$!
     on_term() { kill -TERM "$child" 2>/dev/null || true; }

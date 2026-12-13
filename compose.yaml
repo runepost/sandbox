@@ -22,6 +22,7 @@ services:
         # falls back to the defaults after ":-".
         NODE_VERSION: "${NODE_VERSION:-22}"
         UV_VERSION: "${UV_VERSION:-latest}"
+        YQ_VERSION: "${YQ_VERSION:-latest}"
         OPENCODE_VERSION: "${OPENCODE_VERSION:-latest}"
         CLAUDE_VERSION: "${CLAUDE_VERSION:-latest}"
         COPILOT_VERSION: "${COPILOT_VERSION:-latest}"

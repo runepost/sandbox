@@ -80,6 +80,17 @@ docker compose logs -f superagent
 
 Set `ENABLE_CRON: "true"`, create a standard user crontab (no user column), and uncomment its mount (`./config/crontab:/config/crontab:ro`). It is installed for `agent` at start, except for `daemon`/`once`.
 
+## Is it ready? `superagent-doctor`
+
+One command that says whether the daemon can really run the flows:
+
+```bash
+make doctor                                   # full check, incl. a tiny live prompt per harness
+docker compose exec -u agent superagent superagent-doctor --quick   # no tokens spent
+```
+
+It is not tied to a project: it reads `.runepost/config.yaml` (merged with `config.local.yaml`) and every flow, collects each harness definition string (`harness/agent/model`, from step `agent:` chains and `orchestrator.flow`) and checks `runepost validate`, that each harness is supported, installed (honouring `harness.<name>.command`) and logged in, that each agent and the skills it lists exist, and that the commands of `builtin: run` steps are installed. In full mode it also runs every definition once with a tiny prompt, exactly as runepost starts it (same `--agent`, `--model` and `harness.<name>.args`), so `READY` means it will actually run. Failures name the flows and steps that need the missing piece. The quick variant runs at every container start, so `docker compose logs` shows the same report.
+
 ## Troubleshooting
 
 | Symptom | Check |

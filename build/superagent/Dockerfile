@@ -8,6 +8,7 @@
 # ---------------------------------------------------------------------------
 ARG NODE_VERSION=22
 ARG UV_VERSION=latest
+ARG YQ_VERSION=latest
 
 ARG OPENCODE_VERSION=latest
 ARG CLAUDE_VERSION=latest
@@ -39,6 +40,17 @@ RUN if [ "$AGENT_VERSION" = "latest" ]; then path="latest/download"; else path="
  && curl -fsSL -o /runepost "https://github.com/${AGENT_REPO}/releases/${path}/runepost-linux-${TARGETARCH}" \
  && chmod +x /runepost
 
+# yq (mikefarah): superagent-doctor reads the flows and config with it.
+FROM debian:trixie-slim AS yq-dl
+ARG TARGETARCH
+ARG YQ_VERSION
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN if [ "$YQ_VERSION" = "latest" ]; then path="latest/download"; else path="download/v${YQ_VERSION#v}"; fi \
+ && curl -fsSL -o /yq "https://github.com/mikefarah/yq/releases/${path}/yq_linux_${TARGETARCH}" \
+ && chmod +x /yq
+
 # ---------------------------------------------------------------------------
 # Base: Debian trixie slim
 # ---------------------------------------------------------------------------
@@ -58,9 +70,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   ca-certificates       : TLS for curl/npm/git
 #   openssh-client        : git over ssh
 #   ripgrep, jq, less, procps : tools the harnesses lean on
+#   make                  : flows run `make check` and friends
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-        ca-certificates curl git cron gosu openssh-client \
+        ca-certificates curl git cron gosu openssh-client make \
         ripgrep jq less procps \
  && rm -rf /var/lib/apt/lists/*
 
@@ -92,8 +105,10 @@ RUN groupadd --gid 1000 agent \
  && chown agent:agent /workspace
 
 COPY build/superagent/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY build/superagent/doctor.sh /usr/local/bin/superagent-doctor
 COPY --from=agent-dl /runepost /usr/local/bin/runepost
-RUN chmod +x /usr/local/bin/entrypoint.sh \
+COPY --from=yq-dl /yq /usr/local/bin/yq
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/superagent-doctor \
  && mkdir -p /config
 
 # Global installs are owned by root, so in-place self-updates cannot work.
