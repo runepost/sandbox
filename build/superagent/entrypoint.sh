@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs as root: match the agent user to the host UID/GID, optionally start
-# cron or the runepost loop, then drop privileges and exec the requested command.
+# cron, then run the requested command (or the runepost loop) as agent.
 set -euo pipefail
 
 PUID="${PUID:-1000}"
@@ -29,16 +29,16 @@ if [ "$(stat -c %u:%g "$AGENT_HOME")" != "$PUID:$PGID" ]; then
 fi
 chown "$PUID:$PGID" /workspace 2>/dev/null || true
 
-# `daemon` (= runepost run --watch), `once` (= runepost run) and `runepost run`
-# start the runepost loop. The entrypoint stays PID 1's child so SIGTERM
-# (docker stop) reaches it: the first signal drains running steps, a second
-# one aborts them (they resume on the next start).
-if [ "${1:-}" = "daemon" ] || [ "${1:-}" = "once" ] || { [ "${1:-}" = "runepost" ] && [ "${2:-}" = "run" ]; }; then
-    case "$1" in
-        daemon) set -- runepost run --watch ;;
-        once)   set -- runepost run ;;
-    esac
-    shift   # drop "runepost"; the binary is called by absolute path below
+# `daemon` (= runepost run --watch) and `once` (= runepost run).
+log_runepost=
+case "${1:-}" in
+    daemon)   set -- runepost run --watch; log_runepost=1 ;;
+    once)     set -- runepost run; log_runepost=1 ;;
+    runepost) [ "${2:-}" = "run" ] && log_runepost=1 ;;
+esac
+
+tailer=
+if [ -n "$log_runepost" ]; then
     # runepost writes its log to a file, not to stdout. Stream it so errors
     # (failed pickups, failed steps) show up in `docker logs`.
     runepost_log="$AGENT_HOME/.local/state/runepost/runepost.log"
@@ -49,24 +49,45 @@ if [ "${1:-}" = "daemon" ] || [ "${1:-}" = "once" ] || { [ "${1:-}" = "runepost"
     # Report anything that would stop the flows from running (static checks
     # only: no tokens spent). Run `superagent-doctor` for the full check.
     gosu agent /usr/local/bin/superagent-doctor --quick || true
-    gosu agent /usr/local/bin/runepost "$@" <&0 &
-    child=$!
-    on_term() { kill -TERM "$child" 2>/dev/null || true; }
-    trap on_term TERM
-    trap : INT       # Ctrl-C belongs to the foreground process, not to us
-    status=0
-    while kill -0 "$child" 2>/dev/null; do wait "$child" || status=$?; done
-    kill "$tailer" 2>/dev/null || true
-    exit "$status"
-fi
-
-# Optional cron. Install a crontab for the agent from a mounted file
-# (standard user crontab format, no user column), then start the daemon.
-if [ "${ENABLE_CRON:-false}" = "true" ]; then
+elif [ "${ENABLE_CRON:-false}" = "true" ]; then
+    # Optional cron. Install a crontab for the agent from a mounted file
+    # (standard user crontab format, no user column), then start the daemon.
     if [ -f "${CRONTAB_FILE:-/config/crontab}" ]; then
         crontab -u agent "${CRONTAB_FILE:-/config/crontab}"
     fi
     cron
 fi
 
-exec gosu agent "$@"
+# The entrypoint stays the command's parent so it decides what SIGTERM (docker
+# stop) does: wait for every `runepost run` (the command itself, cron's, or one
+# started with `docker exec`) and otherwise exit right away. An interactive
+# shell ignores SIGTERM, so it needs a SIGHUP, or stop hangs for the whole
+# stop_grace_period.
+runs='^([^ ]*/)?runepost( --workdir[ =][^ ]+)? run( |$)'
+stopping=
+on_term() {
+    stopping=1
+    # Each process once: runepost must not see this as a second signal.
+    for pid in $( { pgrep -f "$runs" || true; echo "$child"; } | sort -u); do
+        kill -TERM "$pid" 2>/dev/null || true
+    done
+}
+trap on_term TERM
+trap : INT       # Ctrl-C belongs to the foreground process, not to us
+# A background job would ignore Ctrl-C and read /dev/null without these.
+( trap - INT QUIT; exec gosu agent "$@" ) <&0 &
+child=$!
+
+status=0
+while [ -z "$stopping" ] && kill -0 "$child" 2>/dev/null; do
+    status=0; wait "$child" || status=$?
+done
+if [ -n "$stopping" ]; then
+    while pgrep -f "$runs" >/dev/null; do sleep 1; done
+    case "$(cat "/proc/$child/comm" 2>/dev/null || true)" in
+        bash|sh|dash) kill -HUP "$child" 2>/dev/null || true ;;
+    esac
+    status=0; wait "$child" || status=$?
+fi
+[ -z "$tailer" ] || kill "$tailer" 2>/dev/null || true
+exit "$status"
