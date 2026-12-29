@@ -50,7 +50,7 @@ services:
       # --- Host user mapping (see entrypoint.sh) -------------------------
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
-
+      SUPERSERVER_API_KEY: "${SUPERSERVER_API_KEY:-}"   # opencode: superserver provider
       # --- Cron ----------------------------------------------------------
       # Set to "true" and mount a crontab below to run scheduled jobs.
       ENABLE_CRON: "false"
