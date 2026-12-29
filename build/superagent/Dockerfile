@@ -107,10 +107,22 @@ RUN groupadd --gid 1000 agent \
 
 COPY build/superagent/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY build/superagent/doctor.sh /usr/local/bin/superagent-doctor
+COPY build/superagent/as-agent.sh /usr/local/lib/as-agent
 COPY --from=agent-dl /runepost /usr/local/bin/runepost
 COPY --from=yq-dl /yq /usr/local/bin/yq
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/superagent-doctor \
  && mkdir -p /config
+
+# Make `docker exec` act as agent, not root: interactive bash switches user
+# (HOME is /home/agent even for root, so this has to be the system bashrc),
+# and commands run directly go through the as-agent wrapper.
+RUN chmod +x /usr/local/lib/as-agent \
+ && for c in claude opencode copilot pi runepost superagent-doctor git gh node npm npx uv uvx make; do \
+        ln -s ../lib/as-agent "/usr/local/sbin/$c"; \
+    done \
+ && printf '%s\n' \
+        'if [ "$(id -u)" -eq 0 ] && [ -z "${SUPERAGENT_ROOT:-}" ]; then exec gosu agent bash; fi' \
+        >> /etc/bash.bashrc
 
 # Global installs are owned by root, so in-place self-updates cannot work.
 # Update by rebuilding with a new *_VERSION build arg instead.

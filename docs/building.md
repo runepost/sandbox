@@ -42,3 +42,5 @@ Global installs are root-owned, so harnesses cannot self-update (`DISABLE_AUTOUP
 ## Entrypoint
 
 [build/superagent/entrypoint.sh](../build/superagent/entrypoint.sh) starts as root only to remap `agent` to `PUID`/`PGID`, fix ownership of the home volume, optionally start cron, then drops privileges with `gosu`. For `daemon` and `once` it keeps the process as child so `docker stop` signals reach it.
+
+`docker exec` would use that root user too, so interactive `bash` and the harness and tool commands (`claude`, `runepost`, `git`, …) switch to `agent` by themselves ([as-agent.sh](../build/superagent/as-agent.sh)). Other commands, such as `ls` or `sh`, still run as root; add `-u agent` for those. For a root shell: `docker exec -it -e SUPERAGENT_ROOT=1 <container> bash`.
