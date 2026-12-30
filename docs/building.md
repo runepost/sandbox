@@ -5,7 +5,7 @@ The image is Debian trixie with Node 22, `uv`, git, ripgrep, jq, openssh-client,
 | Harness | Command | npm package |
 |---------|---------|-------------|
 | Claude Code | `claude` | `@anthropic-ai/claude-code` |
-| OpenCode | `opencode` | `opencode-ai` |
+| OpenCode | `opencode` | `@opencode/cli` |
 | GitHub Copilot CLI | `copilot` | `@github/copilot` |
 | Pi | `pi` | `@mariozechner/pi-coding-agent` |
 

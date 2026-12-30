@@ -86,12 +86,12 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 COPY --from=uv /uv /uvx /usr/local/bin/
 
 # Harnesses: one layer, one npm cache wipe.
-#   opencode -> opencode-ai
+#   opencode -> @opencode/cli (2.x; opencode-ai is the old 1.x line)
 #   claude   -> @anthropic-ai/claude-code
 #   copilot  -> @github/copilot
 #   pi       -> @mariozechner/pi-coding-agent
 RUN npm install -g --no-fund --no-audit \
-        "opencode-ai@${OPENCODE_VERSION}" \
+        "@opencode/cli@${OPENCODE_VERSION}" \
         "@anthropic-ai/claude-code@${CLAUDE_VERSION}" \
         "@github/copilot@${COPILOT_VERSION}" \
         "@mariozechner/pi-coding-agent@${PI_VERSION}" \

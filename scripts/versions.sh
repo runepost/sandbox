@@ -3,7 +3,7 @@
 set -euo pipefail
 NODE_MAJOR="${NODE_MAJOR:-22}"
 
-echo "OPENCODE_VERSION=$(npm view opencode-ai version)"
+echo "OPENCODE_VERSION=$(npm view @opencode/cli version)"
 echo "CLAUDE_VERSION=$(npm view @anthropic-ai/claude-code version)"
 echo "COPILOT_VERSION=$(npm view @github/copilot version)"
 echo "PI_VERSION=$(npm view @mariozechner/pi-coding-agent version)"
