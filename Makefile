@@ -1,9 +1,9 @@
-IMAGE      ?= ghcr.io/nerdbynature/superagent
+IMAGE      ?= ghcr.io/runepost/sandbox
 # ISO year + ISO week, e.g. 2026.48
 TAG        ?= $(shell date +%G.%V)
 NODE_MAJOR ?= 22
 PLATFORMS  ?= linux/amd64,linux/arm64
-BUILDER    ?= superagent
+BUILDER    ?= sandbox
 PUSH       ?=
 
 .PHONY: build versions doctor test-up test-daemon test-reset
@@ -11,7 +11,7 @@ PUSH       ?=
 # Full readiness check in the running container (logins, agents, skills, and a
 # live prompt per harness). Add DOCTOR_ARGS=--quick to skip the live prompts.
 doctor:
-	docker compose exec -u agent superagent superagent-doctor $(DOCTOR_ARGS)
+	docker compose exec -u agent sandbox sandbox-doctor $(DOCTOR_ARGS)
 
 # Print the exact versions a build would use.
 versions:
@@ -33,14 +33,14 @@ build:
 	  docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
 	    --cache-from type=registry,ref=$(IMAGE):buildcache \
 	    --cache-to type=registry,ref=$(IMAGE):buildcache,mode=max \
-	    $$args $$tags --push -f build/superagent/Dockerfile .; \
+	    $$args $$tags --push -f build/sandbox/Dockerfile .; \
 	else \
-	  docker buildx build $$args $$tags --load -f build/superagent/Dockerfile .; \
+	  docker buildx build $$args $$tags --load -f build/sandbox/Dockerfile .; \
 	  echo "Built $(IMAGE):$(TAG) and :latest for this host (not pushed; use PUSH=1)"; \
 	fi
 
 # --- Test sandbox (./test, compose.test.yaml) -------------------------------
-SANDBOX_DIR ?= ../superagent-sandbox
+SANDBOX_DIR ?= ../sandbox-test
 export SANDBOX_DIR
 TEST_COMPOSE = docker compose -f compose.test.yaml
 export PUID ?= $(shell id -u)
@@ -48,11 +48,11 @@ export PGID ?= $(shell id -g)
 
 # Shell in the test container (prepares the sandbox git repo first).
 test-up:
-	$(TEST_COMPOSE) run --rm superagent-test
+	$(TEST_COMPOSE) run --rm sandbox-test
 
 # Run the runepost loop against the sandbox in the background.
 test-daemon:
-	$(TEST_COMPOSE) run -d --rm superagent-test bash -c './setup.sh && exec runepost run --watch'
+	$(TEST_COMPOSE) run -d --rm sandbox-test bash -c './setup.sh && exec runepost run --watch'
 
 # Throw away task state and worktrees (.runepost/run; keeps config, flows, logins).
 test-reset:

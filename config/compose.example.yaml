@@ -1,18 +1,18 @@
-# Ready-made compose file for running superagent against your own project.
+# Ready-made compose file for running sandbox against your own project.
 # Copy it next to the project (or anywhere) as compose.yaml, then:
 #
 #   cp compose.example.yaml compose.yaml
 #   printf 'PUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" > .env
 #
 # Meant to live in the root of your project (the mount below is "./"). Put
-# your tokens in .env, then run `docker compose run --rm superagent runepost init`.
+# your tokens in .env, then run `docker compose run --rm sandbox runepost init`.
 # See README.md.
 
-name: superagent
+name: sandbox
 
 services:
-  superagent:
-    image: ghcr.io/nerdbynature/superagent:latest
+  sandbox:
+    image: ghcr.io/runepost/sandbox:latest
     stdin_open: true
     tty: true
     init: true
@@ -44,10 +44,10 @@ services:
       # OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
 
       # Git identity inside the container.
-      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
-      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
-      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
-      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Sandbox}"
+      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-sandbox@localhost}"
+      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Sandbox}"
+      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-sandbox@localhost}"
 
     volumes:
       # The project the agents work on. Runepost keeps its config and state in

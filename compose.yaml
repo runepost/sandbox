@@ -1,20 +1,20 @@
-# Superagent: one container with Claude Code, OpenCode, GitHub Copilot CLI and Pi.
+# Sandbox: one container with Claude Code, OpenCode, GitHub Copilot CLI and Pi.
 #
 #   docker compose build
-#   docker compose run --rm superagent            # shell
-#   docker compose run --rm superagent claude     # straight into a harness
+#   docker compose run --rm sandbox               # shell
+#   docker compose run --rm sandbox claude        # straight into a harness
 #
 # Host user: set PUID/PGID so files written in /workspace belong to you.
 #   Linux/macOS:  export PUID=$(id -u) PGID=$(id -g)   (or put them in .env)
 #   Note: bash does not export UID, so use PUID, not UID.
 
-name: superagent
+name: sandbox
 
 services:
-  superagent:
+  sandbox:
     build:
       context: .
-      dockerfile: build/superagent/Dockerfile
+      dockerfile: build/sandbox/Dockerfile
       args:
         # Pin these for reproducible builds. "latest" resolves at build time
         # and is cached until you change the value or build with --no-cache.
@@ -29,7 +29,7 @@ services:
         PI_VERSION: "${PI_VERSION:-latest}"
         AGENT_VERSION: "${AGENT_VERSION:-latest}"
     # Tagged {year}.{week} by `make build` (TAG), "latest" otherwise.
-    image: ghcr.io/nerdbynature/superagent:${TAG:-latest}
+    image: ghcr.io/runepost/sandbox:${TAG:-latest}
     # `docker compose up` uses the image tagged above. Build it with `make build`
     # (it resolves exact tool and runepost versions, so new releases are picked
     # up). A plain `docker compose build` keeps cached "latest" layers.
@@ -50,7 +50,6 @@ services:
       # --- Host user mapping (see entrypoint.sh) -------------------------
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
-      SUPERSERVER_API_KEY: "${SUPERSERVER_API_KEY:-}"   # opencode: superserver provider
       # --- Cron ----------------------------------------------------------
       # Set to "true" and mount a crontab below to run scheduled jobs.
       ENABLE_CRON: "false"
@@ -72,17 +71,19 @@ services:
       # OPENAI_API_KEY: "${OPENAI_API_KEY:-}"            # opencode, pi
       # GEMINI_API_KEY: "${GEMINI_API_KEY:-}"            # opencode, pi
       # OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"    # opencode, pi
+      # LOCAL_LLM_API_KEY: "${LOCAL_LLM_API_KEY:-}"   # a local provider
+
       GH_TOKEN: "${GH_TOKEN:-}"   # harnesses: narrow token (push branches, open PRs); copilot needs Copilot access
 
       # --- Git identity inside the container -----------------------------
-      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
-      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
-      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Superagent}"
-      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-superagent@localhost}"
+      GIT_AUTHOR_NAME: "${GIT_AUTHOR_NAME:-Sandbox}"
+      GIT_AUTHOR_EMAIL: "${GIT_AUTHOR_EMAIL:-sandbox@localhost}"
+      GIT_COMMITTER_NAME: "${GIT_AUTHOR_NAME:-Sandbox}"
+      GIT_COMMITTER_EMAIL: "${GIT_AUTHOR_EMAIL:-sandbox@localhost}"
 
     volumes:
       # The project the agents work on. This is the one you will edit.
-      - ${SANDBOX_DIR:-../superagent-sandbox}:/workspace
+      - ${SANDBOX_DIR:-../sandbox-test}:/workspace
 
       # All harness state: logins, sessions, settings, uv/npm caches.
       #   ~/.claude  ~/.claude.json   claude

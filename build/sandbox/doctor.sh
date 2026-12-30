@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# superagent-doctor: says whether runepost can really run everything it is
+# sandbox-doctor: says whether runepost can really run everything it is
 # configured to run, and what to fix if not.
 #
-#   superagent-doctor           full check, incl. a live run of every agent
-#   superagent-doctor --quick   static checks only (no tokens); used at container start
+#   sandbox-doctor           full check, incl. a live run of every agent
+#   sandbox-doctor --quick   static checks only (no tokens); used at container start
 #
 # Nothing here is specific to one project. It reads .runepost/config.yaml
 # (+ config.local.yaml, deep-merged as runepost does) and every flow in
@@ -272,7 +272,7 @@ fi
 # MCP servers the agents need (databases, issue trackers, docs...).
 hdr "MCP servers"
 ok "runepost's own MCP server is injected into every run; do not list it in a project config"
-[ "$LIVE" -eq 1 ] || printf '          (run superagent-doctor without --quick to prove every step agent can call it)\n'
+[ "$LIVE" -eq 1 ] || printf '          (run sandbox-doctor without --quick to prove every step agent can call it)\n'
 mcp_check() { # harness file jq-path hint
   local h="$1" f="$2" key="$3" hint="$4" names n
   [ -n "$f" ] || return   # no project servers: fine, runepost's own is injected
@@ -335,7 +335,7 @@ if [ "$fails" -eq 0 ]; then
   if [ "$LIVE" -eq 1 ]; then
     echo "READY: every check passed, and every harness/agent in the flows answered a live run ($warns warning(s))."
   else
-    echo "READY (quick): static checks passed ($warns warning(s)). Run 'superagent-doctor' to also run every agent for real."
+    echo "READY (quick): static checks passed ($warns warning(s)). Run 'sandbox-doctor' to also run every agent for real."
   fi
   exit 0
 fi

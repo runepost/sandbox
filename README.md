@@ -1,4 +1,4 @@
-# Superagent
+# Sandbox
 
 One container with four coding-agent harnesses (Claude Code, OpenCode, GitHub Copilot CLI, Pi), the [Runepost agent](https://github.com/runepost/agent) and `uvx`/`npx` for MCP servers.
 
@@ -13,7 +13,7 @@ Needs Docker with Compose v2, a git repository (your *project*) and a GitHub rep
 **1. Get the compose file and your tokens.**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nerdbynature/superagent/main/config/compose.example.yaml -o compose.yaml
+curl -fsSL https://raw.githubusercontent.com/runepost/sandbox/main/config/compose.example.yaml -o compose.yaml
 printf 'PUID=%s\nPGID=%s\nGITHUB_TOKEN=\nGH_TOKEN=\n' "$(id -u)" "$(id -g)" > .env
 ```
 
@@ -22,19 +22,19 @@ Fill in `.env`: `GITHUB_TOKEN` (issues: triage or write access, used by Runepost
 **2. Log in a harness once** (or set `ANTHROPIC_API_KEY` in `.env` and skip this). The login is kept in a Docker volume.
 
 ```bash
-docker compose run --rm superagent claude
+docker compose run --rm sandbox claude
 ```
 
 **3. Create the config.**
 
 ```bash
-docker compose run --rm superagent runepost init
+docker compose run --rm sandbox runepost init
 ```
 
 Edit `.runepost/config.yaml`, four values:
 
 ```yaml
-machine-name: superagent            # label that claims an issue (the default is the random container id)
+machine-name: sandbox               # label that claims an issue (the default is the random container id)
 sources:
   github:
     repo: your-org/your-repo        # owner/name of the repo with the issues
@@ -48,22 +48,22 @@ repo:
 **4. Check it.**
 
 ```bash
-docker compose run --rm superagent runepost validate
+docker compose run --rm sandbox runepost validate
 ```
 
 **5. Start.**
 
 ```bash
-docker compose run --rm -d superagent daemon
+docker compose run --rm -d sandbox daemon
 ```
 
-Now assign an issue to yourself and add the label `superagent` (your `machine-name`). Runepost picks it up within a minute; follow along with `docker compose exec -u agent superagent runepost status`. The branch it creates is in your project, ready for you to push and open the PR.
+Now assign an issue to yourself and add the label `sandbox` (your `machine-name`). Runepost picks it up within a minute; follow along with `docker compose exec -u agent sandbox runepost status`. The branch it creates is in your project, ready for you to push and open the PR.
 
 That is the whole loop. Stop with `docker compose stop` (running steps finish first).
 
 ## Try it without risk
 
-The sandbox is its own repository, `superagent-sandbox`, expected at `../superagent-sandbox` (see [docs/testing.md](docs/testing.md)). It is a project with a finished `.runepost/` (five flows from "free, no AI" to "three harnesses reviewing each other") and its own compose file:
+The sandbox is its own repository, `sandbox-test`, expected at `../sandbox-test` (see [docs/testing.md](docs/testing.md)). It is a project with a finished `.runepost/` (five flows from "free, no AI" to "three harnesses reviewing each other") and its own compose file:
 
 ```bash
 make test-up       # shell in a throwaway container with the sandbox mounted

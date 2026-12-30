@@ -37,10 +37,10 @@ Global installs are root-owned, so harnesses cannot self-update (`DISABLE_AUTOUP
 
 ## CI
 
-[.github/workflows/build.yml](../.github/workflows/build.yml) builds and pushes `ghcr.io/nerdbynature/superagent` every Friday 21:00 UTC (or manually), then deletes weekly tags older than the last 26. The cleanup job needs a `PACKAGES_TOKEN` secret (classic PAT with `read:packages` and `delete:packages`).
+[.github/workflows/build.yml](../.github/workflows/build.yml) builds and pushes `ghcr.io/runepost/sandbox` every Friday 21:00 UTC (or manually), then deletes weekly tags older than the last 26. The cleanup job needs a `PACKAGES_TOKEN` secret (classic PAT with `read:packages` and `delete:packages`).
 
 ## Entrypoint
 
-[build/superagent/entrypoint.sh](../build/superagent/entrypoint.sh) starts as root only to remap `agent` to `PUID`/`PGID`, fix ownership of the home volume, optionally start cron, then drops privileges with `gosu`. It keeps the command as its child to handle `docker stop`: it waits for every running `runepost run` and otherwise exits right away, hanging up interactive shells (which ignore SIGTERM).
+[build/sandbox/entrypoint.sh](../build/sandbox/entrypoint.sh) starts as root only to remap `agent` to `PUID`/`PGID`, fix ownership of the home volume, optionally start cron, then drops privileges with `gosu`. It keeps the command as its child to handle `docker stop`: it waits for every running `runepost run` and otherwise exits right away, hanging up interactive shells (which ignore SIGTERM).
 
-`docker exec` would use that root user too, so interactive `bash` and the harness and tool commands (`claude`, `runepost`, `git`, …) switch to `agent` by themselves ([as-agent.sh](../build/superagent/as-agent.sh)). Other commands, such as `ls` or `sh`, still run as root; add `-u agent` for those. For a root shell: `docker exec -it -e SUPERAGENT_ROOT=1 <container> bash`.
+`docker exec` would use that root user too, so interactive `bash` and the harness and tool commands (`claude`, `runepost`, `git`, …) switch to `agent` by themselves ([as-agent.sh](../build/sandbox/as-agent.sh)). Other commands, such as `ls` or `sh`, still run as root; add `-u agent` for those. For a root shell: `docker exec -it -e SANDBOX_ROOT=1 <container> bash`.

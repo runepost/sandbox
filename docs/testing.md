@@ -1,6 +1,6 @@
 # Test sandbox
 
-The sandbox is the separate `superagent-sandbox` repository, expected next to this one (`../superagent-sandbox`; override with `SANDBOX_DIR` in `.env`). It is a small Node project (no dependencies, `make check` runs lint and tests) with a complete `.runepost/` folder. [`compose.test.yaml`](../compose.test.yaml) mounts it at `/workspace` in a separate container with its own login volume (`test-home`), so you can exercise flows without touching a real project, SSH keys or git config.
+The sandbox is the separate `sandbox-test` repository, expected next to this one (`../sandbox-test`; override with `SANDBOX_DIR` in `.env`). It is a small Node project (no dependencies, `make check` runs lint and tests) with a complete `.runepost/` folder. [`compose.test.yaml`](../compose.test.yaml) mounts it at `/workspace` in a separate container with its own login volume (`test-home`), so you can exercise flows without touching a real project, SSH keys or git config.
 
 The sandbox's `.runepost/` holds the config, flows and prompts (tracked in the sandbox repo). Runepost keeps its own state in `.runepost/run/` and your local overrides in `.runepost/config.local.yaml`; both are excluded from git by `./setup.sh` (or `runepost validate --fix`).
 
@@ -9,7 +9,7 @@ The sandbox's `.runepost/` holds the config, flows and prompts (tracked in the s
 Clone the sandbox once (its GitHub issues are also the test tasks, so use a repo you can create throwaway issues in):
 
 ```bash
-git clone git@github.com:<you>/superagent-sandbox.git ../superagent-sandbox
+git clone git@github.com:<you>/sandbox-test.git ../sandbox-test
 ```
 
 You need a throwaway GitHub repo for the issues (the task sources are GitHub and ClickUp) and an image: `make build`, or the published one is pulled automatically.
@@ -29,7 +29,7 @@ Reset task state (tasks, worktrees; keeps config, flows and logins): `make test-
 
 ## Flows
 
-Create an issue, assign it to yourself, and add the label `superagent-test` (the machine tag, from `machine-name` in the config) and `flow:<name>`.
+Create an issue, assign it to yourself, and add the label `sandbox-test` (the machine tag, from `machine-name` in the config) and `flow:<name>`.
 
 | Flow | Shows | Cost |
 |------|-------|------|
@@ -46,5 +46,5 @@ Steer a task: remove the `needs-user` label to hand it back, move the `status:` 
 ## Notes
 
 - The sandbox config runs claude with `--dangerously-skip-permissions` and copilot with `--allow-all-tools`. That is acceptable because only the sandbox is mounted. Do not copy it to a setup with real credentials.
-- runepost itself never pushes. The `quickfix` flow's last step runs the `pr` agent, which pushes the task branch and opens a pull request; it needs `GH_TOKEN` (fine-grained, `contents: write` and `pull requests: write` on the sandbox repo) in `.env`. Without it the step asks you with `request_user`. Other flows leave the branch local; look at them with `git -C ../superagent-sandbox branch`.
+- runepost itself never pushes. The `quickfix` flow's last step runs the `pr` agent, which pushes the task branch and opens a pull request; it needs `GH_TOKEN` (fine-grained, `contents: write` and `pull requests: write` on the sandbox repo) in `.env`. Without it the step asks you with `request_user`. Other flows leave the branch local; look at them with `git -C ../sandbox-test branch`.
 - Status label names are unique across flows (`check-*`, `quickfix-*`, ...), as Runepost requires.

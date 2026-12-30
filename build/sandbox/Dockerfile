@@ -40,7 +40,7 @@ RUN if [ "$AGENT_VERSION" = "latest" ]; then path="latest/download"; else path="
  && curl -fsSL -o /runepost "https://github.com/${AGENT_REPO}/releases/${path}/runepost-linux-${TARGETARCH}" \
  && chmod +x /runepost
 
-# yq (mikefarah): superagent-doctor reads the flows and config with it.
+# yq (mikefarah): sandbox-doctor reads the flows and config with it.
 FROM debian:trixie-slim AS yq-dl
 ARG TARGETARCH
 ARG YQ_VERSION
@@ -105,23 +105,23 @@ RUN groupadd --gid 1000 agent \
  && mkdir -p /workspace \
  && chown agent:agent /workspace
 
-COPY build/superagent/entrypoint.sh /usr/local/bin/entrypoint.sh
-COPY build/superagent/doctor.sh /usr/local/bin/superagent-doctor
-COPY build/superagent/as-agent.sh /usr/local/lib/as-agent
+COPY build/sandbox/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY build/sandbox/doctor.sh /usr/local/bin/sandbox-doctor
+COPY build/sandbox/as-agent.sh /usr/local/lib/as-agent
 COPY --from=agent-dl /runepost /usr/local/bin/runepost
 COPY --from=yq-dl /yq /usr/local/bin/yq
-RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/superagent-doctor \
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/sandbox-doctor \
  && mkdir -p /config
 
 # Make `docker exec` act as agent, not root: interactive bash switches user
 # (HOME is /home/agent even for root, so this has to be the system bashrc),
 # and commands run directly go through the as-agent wrapper.
 RUN chmod +x /usr/local/lib/as-agent \
- && for c in claude opencode copilot pi runepost superagent-doctor git gh node npm npx uv uvx make; do \
+ && for c in claude opencode copilot pi runepost sandbox-doctor git gh node npm npx uv uvx make; do \
         ln -s ../lib/as-agent "/usr/local/sbin/$c"; \
     done \
  && printf '%s\n' \
-        'if [ "$(id -u)" -eq 0 ] && [ -z "${SUPERAGENT_ROOT:-}" ]; then exec gosu agent bash; fi' \
+        'if [ "$(id -u)" -eq 0 ] && [ -z "${SANDBOX_ROOT:-}" ]; then exec gosu agent bash; fi' \
         >> /etc/bash.bashrc
 
 # Global installs are owned by root, so in-place self-updates cannot work.

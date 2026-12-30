@@ -47,8 +47,8 @@ if [ -n "$log_runepost" ]; then
     gosu agent tail -n 0 -F "$runepost_log" &
     tailer=$!
     # Report anything that would stop the flows from running (static checks
-    # only: no tokens spent). Run `superagent-doctor` for the full check.
-    gosu agent /usr/local/bin/superagent-doctor --quick || true
+    # only: no tokens spent). Run `sandbox-doctor` for the full check.
+    gosu agent /usr/local/bin/sandbox-doctor --quick || true
 elif [ "${ENABLE_CRON:-false}" = "true" ]; then
     # Optional cron. Install a crontab for the agent from a mounted file
     # (standard user crontab format, no user column), then start the daemon.

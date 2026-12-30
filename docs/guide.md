@@ -29,9 +29,9 @@ Runepost removes the source token from the harnesses' environment, so an agent c
 The loop can drive `claude`, `opencode` and `copilot` (a step names them as `claude/<agent>/<model>`). `pi` is in the image for interactive use only. Log in once, interactively, for every harness your flows use:
 
 ```bash
-docker compose run --rm superagent claude
-docker compose run --rm superagent opencode auth login
-docker compose run --rm superagent copilot
+docker compose run --rm sandbox claude
+docker compose run --rm sandbox opencode auth login
+docker compose run --rm sandbox copilot
 ```
 
 Or pass keys instead: uncomment `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` in the compose file and set them in `.env`.
@@ -53,7 +53,7 @@ Share host settings, agents and skills with the optional mounts in the compose f
 
 Runepost commits to task branches inside the container and never pushes. To push yourself from the host, nothing is needed. To let the agents push and open PRs, set a narrow `GH_TOKEN` (push feature branches, open PRs, no merge) and use HTTPS, or uncomment the `~/.ssh` mount.
 
-Worktrees: the default `repo.worktrees-dir` (`../{repo}-worktrees`) is outside the mount and not writable in the container. Use `.runepost/worktrees` (inside the project, already ignored). Worktrees record absolute paths; if you also use them from the host, run `docker compose exec -u agent superagent git worktree repair` once.
+Worktrees: the default `repo.worktrees-dir` (`../{repo}-worktrees`) is outside the mount and not writable in the container. Use `.runepost/worktrees` (inside the project, already ignored). Worktrees record absolute paths; if you also use them from the host, run `docker compose exec -u agent sandbox git worktree repair` once.
 
 ## MCP servers
 
@@ -64,14 +64,14 @@ Set up [MakeMCP](https://github.com/Runepost/makemcp) with a Makefile in your pr
 ## Running permanently
 
 ```bash
-docker compose run --rm -d superagent daemon     # ad hoc
+docker compose run --rm -d sandbox daemon        # ad hoc
 ```
 
 Or uncomment `command: ["daemon"]` in the compose file and `docker compose up -d`. `daemon` is `runepost run --watch`; `once` is a single pass (`runepost run`).
 
 ```bash
-docker compose exec -u agent superagent runepost status
-docker compose logs -f superagent
+docker compose exec -u agent sandbox runepost status
+docker compose logs -f sandbox
 ```
 
 `docker compose stop` lets running steps finish (grace period 2 h); a second signal aborts them and they resume at the next start. Ctrl-C of a foreground run is safe for the same reason.
@@ -80,13 +80,13 @@ docker compose logs -f superagent
 
 Set `ENABLE_CRON: "true"`, create a standard user crontab (no user column), and uncomment its mount (`./config/crontab:/config/crontab:ro`). It is installed for `agent` at start, except for `daemon`/`once`.
 
-## Is it ready? `superagent-doctor`
+## Is it ready? `sandbox-doctor`
 
 One command that says whether the daemon can really run the flows:
 
 ```bash
 make doctor                                   # full check, incl. a tiny live prompt per harness
-docker compose exec -u agent superagent superagent-doctor --quick   # no tokens spent
+docker compose exec -u agent sandbox sandbox-doctor --quick      # no tokens spent
 ```
 
 It is not tied to a project: it reads `.runepost/config.yaml` (merged with `config.local.yaml`) and every flow, collects each harness definition string (`harness/agent/model`, from step `agent:` chains and `orchestrator.flow`) and checks `runepost validate`, that each harness is supported, installed (honouring `harness.<name>.command`) and logged in, that each agent and the skills it lists exist, that each harness has a project MCP config (`.mcp.json` for claude, `opencode.json` or `.opencode/opencode.json` for opencode) and that none of them lists a server named `runepost`, and that the commands of `builtin: run` steps are installed. runepost's own MCP server (`post_comment`, `reject`, `goto_step`, `request_user`) is added to every run automatically, with a fresh URL and token each time, so it is never written into a project config; those files are only for the other MCP servers your agents need. In full mode it also runs every definition once with a tiny prompt, exactly as runepost starts it (same `--agent`, `--model` and `harness.<name>.args`), so `READY` means it will actually run. Failures name the flows and steps that need the missing piece. The quick variant runs at every container start, so `docker compose logs` shows the same report.

@@ -12,5 +12,5 @@ Until then, test locally with a self-built binary:
 
 ```bash
 (cd ../../runepost/agent && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o /tmp/runepost-dl/runepost ./cmd/runepost)
-docker buildx build --build-context agent-dl=/tmp/runepost-dl -f build/superagent/Dockerfile -t superagent:dev --load .
+docker buildx build --build-context agent-dl=/tmp/runepost-dl -f build/sandbox/Dockerfile -t sandbox:dev --load .
 ```
